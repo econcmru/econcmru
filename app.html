@@ -411,7 +411,7 @@ function renderLogin() {
     '<div class="row"><button type="button" id="back">เปลี่ยนอีเมล</button><button type="button" id="again">ขอรหัสใหม่</button></div></form>';
 
   $('#app').innerHTML = '<div class="login"><div class="login-card">' + LOGO(56) +
-    '<h1>ระบบสารบรรณออนไลน์</h1><p class="muted">ภาควิชานิเทศศาสตร์ คณะวิทยาการจัดการ<br>มหาวิทยาลัยราชภัฏเชียงใหม่</p><div class="hbar"></div>' +
+    '<h1>ระบบสารบรรณออนไลน์</h1><p class="muted">ภาควิชาเศรษฐศาสตร์ คณะวิทยาการจัดการ<br>มหาวิทยาลัยราชภัฏเชียงใหม่</p><div class="hbar"></div>' +
     (L.step === 1 ? step1 : step2) + '</div></div>';
 
   if (L.step === 1) {
@@ -471,7 +471,7 @@ function renderApp() {
   if (!tabs.some(function (t) { return t[0] === S.tab; })) S.tab = 'docs';
   $('#app').innerHTML =
     '<header class="top"><div class="top-in">' + LOGO(34) +
-    '<div class="brand"><b>สารบรรณออนไลน์</b><span>ภาควิชานิเทศศาสตร์ มรภ.เชียงใหม่</span></div>' +
+    '<div class="brand"><b>สารบรรณออนไลน์</b><span>ภาควิชาเศรษฐศาสตร์ มรภ.เชียงใหม่</span></div>' +
     '<div class="who"><button class="who-btn" id="whoBtn"></button>' +
     '<div class="menu hide" id="menu"><div class="info"><b id="mn"></b><span id="mr"></span><br><span id="me"></span></div>' +
     '<button id="acc">บัญชีของฉัน</button><button id="lo">ออกจากระบบเครื่องนี้</button><button id="loAll">ออกจากระบบทุกเครื่อง</button></div></div></div></header>' +
