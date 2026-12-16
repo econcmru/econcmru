@@ -37,7 +37,9 @@ input:focus{outline:2px solid var(--blue);border-color:var(--blue)}
   <div class="brand"><b>สารบรรณออนไลน์</b><span>ภาควิชาเศรษฐศาสตร์ มรภ.เชียงใหม่</span><div class="bar"></div></div>
   <div class="card" id="view"><div class="center"><div class="spin"></div><p class="muted">กำลังตรวจสอบบัญชี LINE…</p></div></div>
 </div>
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
 <script src="config.js"></script>
+<script>var APP_BUILD = '20261216c'; // bump on each release so LINE's in-app browser (which caches hard) loads the new app.html</script>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script>
 (function () {
@@ -82,7 +84,7 @@ function enter(idToken, again) {
   return post({ action: 'lineEnter', idToken: idToken }).then(function (r) {
     if (r.status === 'ok') {
       show('✅', 'สวัสดี ' + (r.name || ''), ['กำลังเข้าสู่ระบบสารบรรณ…']);
-      location.replace('app.html?t=' + encodeURIComponent(r.ticket));
+      location.replace('app.html?v=' + APP_BUILD + '&t=' + encodeURIComponent(r.ticket));
     } else if (r.status === 'none') register(idToken);
     else if (r.status === 'pending') show('⏳', 'รอผู้ดูแลอนุมัติ', ['ส่งคำขอด้วยอีเมล ' + (r.email || '') + ' แล้ว', 'เมื่ออนุมัติแล้วให้กดเมนูสารบรรณอีกครั้ง'], [{ text: 'ตรวจสอบอีกครั้ง', fn: retry }]);
     else if (r.status === 'rejected') show('🚫', 'บัญชีนี้ยังใช้ไม่ได้', ['คำขอไม่ได้รับอนุมัติ หรือถูกระงับสิทธิ์', 'กรุณาติดต่อเจ้าหน้าที่ภาควิชา']);
@@ -126,7 +128,7 @@ function start() {
   // and not returning from a LINE login): go to the email + OTP web login instead of forcing LINE.
   var inLine = /\bLine\//i.test(navigator.userAgent);
   var liffReturn = /[?&](code|liff\.state|liffClientId)=/.test(location.search);
-  if (!inLine && !liffReturn) { location.replace('app.html'); return; }
+  if (!inLine && !liffReturn) { location.replace('app.html?v=' + APP_BUILD); return; }
   if (!configured()) { show('🔧', 'ยังไม่ได้ตั้งค่า', ['แก้ไฟล์ config.js ใส่ LIFF_ID และ API_URL ก่อนใช้งาน']); return; }
   if (typeof liff === 'undefined') { fail(new Error('โหลด LINE SDK ไม่สำเร็จ')); return; }
   liff.init({ liffId: C.LIFF_ID }).then(function () {
