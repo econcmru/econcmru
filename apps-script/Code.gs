@@ -387,13 +387,11 @@ API.api_createDoc = function (token, data) {
   var date = String((data && data.date) || todayIso());
   if (!title || !to) throw new Error('กรุณากรอกชื่อเรื่องและเรียน');
   var yearBe = String(gregorianToBe(date));
-  var seq = nextSeq(yearBe);
-  var doc_no = DOC_NO_PREFIX + seq;
-  var doc_key = Utilities.getUuid();
-  var row = { doc_key: doc_key, doc_no: doc_no, year_be: yearBe, seq: String(seq), title: title, to_name: to,
-    doc_date: date, owner_id: s.user.user_id, owner_name: s.label, status: 'active', void_reason: '',
-    created_at: nowTh(), updated_at: nowTh() };
-  appendRow('Docs', row);
+  var row = withNextSeq(yearBe, function (seq) {
+    return { doc_key: Utilities.getUuid(), doc_no: DOC_NO_PREFIX + seq, year_be: yearBe, seq: String(seq), title: title, to_name: to,
+      doc_date: date, owner_id: s.user.user_id, owner_name: s.label, status: 'active', void_reason: '',
+      created_at: nowTh(), updated_at: nowTh() };
+  });
   return docView(row, s);
 };
 
@@ -842,7 +840,9 @@ function randomHex(nChars) {
 //  - a number freed by deleting a row from the Docs sheet is reused
 //  - a number whose document was cancelled (void) is reused; the cancelled row keeps its
 //    history but is relabelled "<number> (ยกเลิก)" with no seq, so two rows never share a number
-function nextSeq(yearBe) {
+function withNextSeq(yearBe, build) {
+  // The number is chosen AND the row is written while the lock is held. (Releasing the lock
+  // between the two let two people asking at the same moment both get the same number.)
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
@@ -860,8 +860,10 @@ function nextSeq(yearBe) {
       updateRow('Docs', { doc_key: voidBy[n].doc_key },
         { seq: '', doc_no: voidBy[n].doc_no + ' (ยกเลิก)', updated_at: nowTh() });
     }
-    SpreadsheetApp.flush();
-    return n;
+    var row = build(n);
+    appendRow('Docs', row);
+    SpreadsheetApp.flush(); // make the new row visible to the next request before the lock is released
+    return row;
   } finally {
     lock.releaseLock();
   }
