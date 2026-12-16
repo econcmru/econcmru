@@ -55,6 +55,11 @@ Check `Config` and adjust if needed: `year_be` (current Buddhist year),
 self-registration email in `index.html`, and stripped from login emails
 when showing who saved a document).
 
+**Formal name.** Each user sets the name shown as ผู้บันทึก in **บัญชีของฉัน** (it is asked
+once after first login). It is stored in the `display_name` column of `Users` (added
+automatically) and also appears on that user's older documents. Until a user sets one, the
+university email without its domain, then the LINE name, is shown.
+
 **Document numbers** are `อว 0612.05.07/` + a running number
 (`อว 0612.05.07/1`, `/2`, …), set by `DOC_NO_PREFIX` near the top of
 `Code.gs`. The running number restarts at 1 for each Buddhist year. A new

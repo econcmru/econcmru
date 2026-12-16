@@ -507,6 +507,7 @@ function loadDocs(year) {
   return call('api_listDocs', year || S.year || null).then(function (r) {
     S.docs = r.docs; S.year = r.year; S.years = r.years;
     render();
+    if (S.me && !S.me.display_name && !S.askedName) { S.askedName = true; openAccount(); }
   }).catch(function (e) { if (S.me) { render(); toast(msg(e), true); } });
 }
 function getDoc(key) { return S.docs.filter(function (d) { return d.doc_key === key; })[0]; }
@@ -938,9 +939,24 @@ function renderReport() {
 function openAccount() {
   var m = modal('บัญชีของฉัน');
   function draw(a) {
-    m.body.innerHTML = '<div class="sect"><h4>อีเมลสำหรับเข้าสู่ระบบ</h4><div class="hist" id="el"></div>' +
+    S.me.display_name = a.display_name || '';
+    m.body.innerHTML = '<div class="sect"><h4>ชื่อที่แสดงในเอกสาร</h4>' +
+      '<p class="hint">ชื่อ-นามสกุลที่ต้องการให้แสดงเป็นผู้บันทึกเอกสาร (ชื่อทางการ) แทนอีเมลหรือชื่อ LINE</p>' +
+      '<form id="nf"><input class="in" name="dn" maxlength="100" placeholder="เช่น อ.กานต์ ทองดี" autocomplete="name">' +
+      '<div class="acts"><button class="btn" id="nsave">บันทึกชื่อ</button></div></form></div>' +
+      '<div class="sect"><h4>อีเมลสำหรับเข้าสู่ระบบ</h4><div class="hist" id="el"></div>' +
       '<p class="hint" id="eh"></p></div><div id="addBox"></div>' +
       '<div class="sect"><h4>LINE</h4><div class="muted" id="ln"></div></div>';
+    var nf = $('#nf', m.body);
+    nf.elements.dn.value = a.display_name || '';
+    nf.onsubmit = function (e) {
+      e.preventDefault();
+      var v = nf.elements.dn.value.trim();
+      if (!v) { nf.elements.dn.focus(); return toast('กรุณากรอกชื่อ', true); }
+      var b = $('#nsave', m.body); b.disabled = true;
+      call('api_setDisplayName', v).then(function (r) { toast('บันทึกชื่อแล้ว'); S.me.display_name = r.display_name; loadDocs(); draw(r); })
+        .catch(function (err) { toast(msg(err), true); b.disabled = false; });
+    };
     var el = $('#el', m.body);
     a.emails.forEach(function (x) {
       var row = document.createElement('div'); row.className = 'row';

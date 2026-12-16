@@ -39,7 +39,7 @@ var OTP_MAX_ATTEMPTS = 5;
 
 var SHEETS = {
   Config:     ['key', 'value'],
-  Users:      ['user_id', 'name', 'role', 'status', 'valid_until', 'perms', 'created_at'],
+  Users:      ['user_id', 'name', 'role', 'status', 'valid_until', 'perms', 'created_at', 'display_name'],
   Emails:     ['email', 'user_id', 'by', 'added_at'],
   LineLinks:  ['line_user_id', 'line_name', 'email', 'user_id', 'status', 'requested_at', 'updated_at'],
   Sessions:   ['sid', 'user_id', 'token_hash', 'device', 'created_at', 'last_used', 'expires_at', 'revoked', 'email'],
@@ -262,11 +262,13 @@ function requireSession(token) {
 }
 
 // what the page shows as ผู้บันทึก / อัปโหลดโดย:
+//  0. the formal name the user chose themselves (Users.display_name, set in "บัญชีของฉัน")
 //  1. the university email without its domain (kanta.th@g.cmru.ac.th -> kanta.th), preferring the
 //     one used for this login, else any of the user's emails on that domain
 //  2. otherwise the LINE name of the user's linked LINE account
 //  3. otherwise the full login email (e.g. a Gmail), otherwise the user's name
 function loginLabel(email, user) {
+  if (String(user.display_name || '').trim()) return String(user.display_name).trim();
   var suffix = ('@' + cfg('email_domain')).toLowerCase();
   var isUni = function (e) { return String(e).slice(-suffix.length).toLowerCase() === suffix; };
   var cur = String(email || '');
@@ -276,6 +278,12 @@ function loginLabel(email, user) {
   var links = rowsWhere('LineLinks', { user_id: user.user_id }).filter(function (l) { return l.status === 'active' && l.line_name; });
   if (links.length) return links[0].line_name;
   return cur || all[0] || user.name;
+}
+// the owner shown on a document: the owner's current formal name if they set one (so changing it
+// updates their old documents too), otherwise the label saved when the document was created
+function ownerNameOf(d) {
+  var u = d.owner_id ? findRow('Users', { user_id: d.owner_id }) : null;
+  return (u && String(u.display_name || '').trim()) || d.owner_name;
 }
 function isUserUsable(user) {
   if (user.status !== 'active') return false;
@@ -287,7 +295,7 @@ function userView(user) {
   var perms = String(user.perms || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
   var emails = rowsWhere('Emails', { user_id: user.user_id }).map(function (r) { return r.email; });
   return {
-    user_id: user.user_id, name: user.name, role: user.role,
+    user_id: user.user_id, name: user.name, display_name: String(user.display_name || ''), role: user.role,
     isAdmin: user.role === 'admin', perms: perms, emails: emails
   };
 }
@@ -338,7 +346,7 @@ function docView(d, session) {
     });
   return {
     doc_key: d.doc_key, doc_no: d.doc_no, title: d.title, to: d.to_name, date: dateOnly(d.doc_date),
-    owner_id: d.owner_id, owner_name: d.owner_name, status: d.status, void_reason: d.void_reason || '',
+    owner_id: d.owner_id, owner_name: ownerNameOf(d), status: d.status, void_reason: d.void_reason || '',
     created_at: d.created_at, updated_at: d.updated_at, year_be: Number(d.year_be),
     canEdit: d.status === 'active' && canEditDoc(session, d),
     files: { word: mainWord ? fileView(mainWord) : null, pdf: mainPdf ? fileView(mainPdf) : null },
@@ -576,7 +584,7 @@ API.api_exportCsv = function (token, year) {
   var rows = rowsWhere('Docs', { year_be: y }).sort(function (a, b) { return Number(a.seq) - Number(b.seq); });
   var lines = ['เลขที่,ชื่อเรื่อง,เรียน,วันที่,ผู้บันทึก,สถานะ,เหตุผลยกเลิก'];
   rows.forEach(function (d) {
-    lines.push([d.doc_no, d.title, d.to_name, dateOnly(d.doc_date), d.owner_name, d.status === 'void' ? 'ยกเลิก' : 'ใช้งาน', d.void_reason || '']
+    lines.push([d.doc_no, d.title, d.to_name, dateOnly(d.doc_date), ownerNameOf(d), d.status === 'void' ? 'ยกเลิก' : 'ใช้งาน', d.void_reason || '']
       .map(csvCell).join(','));
   });
   return { text: lines.join('\r\n'), name: 'sarabun-' + y + '.csv' };
@@ -595,8 +603,17 @@ API.api_myAccount = function (token) {
 function accountView(userId) {
   var emails = rowsWhere('Emails', { user_id: userId }).map(function (r) { return { email: r.email, by: r.by }; });
   var link = findRow('LineLinks', { user_id: userId, status: 'active' });
-  return { emails: emails, max_emails: MAX_EMAILS_PER_USER, line: link ? { name: link.line_name } : null };
+  var u = findRow('Users', { user_id: userId });
+  return { emails: emails, max_emails: MAX_EMAILS_PER_USER, line: link ? { name: link.line_name } : null,
+    display_name: u ? String(u.display_name || '') : '', name: u ? u.name : '' };
 }
+API.api_setDisplayName = function (token, name) {
+  var s = requireSession(token);
+  var n = String(name || '').replace(/\s+/g, ' ').trim();
+  if (n.length > 100) throw new Error('ชื่อยาวเกินไป (ไม่เกิน 100 ตัวอักษร)');
+  updateRow('Users', { user_id: s.user.user_id }, { display_name: n });
+  return accountView(s.user.user_id);
+};
 API.api_removeEmail = function (token, email) {
   var s = requireSession(token);
   var em = String(email || '').trim().toLowerCase();
