@@ -15,13 +15,22 @@ was never deployed — review it, or have it reviewed, before go-live.
 
 ## 1. Create the Google Sheet + Apps Script project
 
-1. Create a new Google Sheet (any name, e.g. "edoc-econ-data"). This is your database.
-2. In the Sheet: **Extensions → Apps Script**.
-3. Delete the default `Code.gs` content and paste in this folder's `Code.gs` — as is, nothing to edit.
-   It already has your `LINE_LOGIN_CHANNEL_ID` (`2013226435`) and `FILES_FOLDER_ID`
-   (`1_4ZrIeiRtwAHeNseimPbH7-MJEENzsa9`) filled in near the top of the file. If either
-   ever changes, edit those two lines and re-run step 2 below.
-4. Save the project (give it a name, e.g. "edoc-econ-backend").
+This script needs a Google Sheet as its database. Pick ONE of these two ways:
+
+**A — bound script (simplest, recommended):**
+1. Create a new Google Sheet (any name, e.g. "edoc-econ-data").
+2. In the Sheet: **Extensions → Apps Script**. This opens a script already tied to that Sheet.
+3. Delete the default content and paste in this folder's `Code.gs` as-is — leave `SHEET_ID` blank.
+
+**B — standalone script** (if you created the project at script.google.com / script.new instead):
+1. Create a Google Sheet separately and copy its ID from the URL:
+   `https://docs.google.com/spreadsheets/d/THIS_PART_HERE/edit`
+2. Paste `Code.gs` into your standalone project, then edit the `SHEET_ID` constant
+   near the top of the file to that ID.
+
+Either way, the file already has your `LINE_LOGIN_CHANNEL_ID` (`2013226435`) and
+`FILES_FOLDER_ID` (`1_4ZrIeiRtwAHeNseimPbH7-MJEENzsa9`) filled in — nothing else
+to edit. Save the project (give it a name, e.g. "edoc-econ-backend").
 
 ## 2. Run the one-time setup function
 

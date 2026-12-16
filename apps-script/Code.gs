@@ -19,6 +19,12 @@
 // ===================================================================
 var LINE_LOGIN_CHANNEL_ID = '2013226435';
 var FILES_FOLDER_ID = '1_4ZrIeiRtwAHeNseimPbH7-MJEENzsa9';
+// Leave this blank if this script was created from inside the Sheet itself
+// (Extensions → Apps Script) — it's bound automatically and doesn't need this.
+// If instead you created this as its own project (script.new / script.google.com),
+// paste the Sheet's ID here — the long id in its URL:
+// https://docs.google.com/spreadsheets/d/THIS_PART_HERE/edit
+var SHEET_ID = '';
 
 // ===================================================================
 // Config / constants
@@ -588,7 +594,15 @@ API.api_addEmailVerify = function (token, email, code) {
 // ===================================================================
 // Generic sheet helpers (tiny row store on top of Google Sheets)
 // ===================================================================
-function ss() { return SpreadsheetApp.getActive(); }
+function ss() {
+  var a = SpreadsheetApp.getActive();
+  if (a) return a;
+  var id = SHEET_ID || PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  if (id) return SpreadsheetApp.openById(id);
+  throw new Error('This script is not bound to a Spreadsheet and no SHEET_ID is set. ' +
+    'Either open this project via the Sheet\'s own Extensions → Apps Script menu, ' +
+    'or paste the Sheet\'s ID into the SHEET_ID constant near the top of this file and re-run.');
+}
 function sheetFor(name) {
   var sh = ss().getSheetByName(name);
   if (!sh) { sh = ss().insertSheet(name); sh.appendRow(SHEETS[name]); sh.setFrozenRows(1); }
