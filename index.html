@@ -104,15 +104,25 @@ function register(idToken) {
   view.appendChild(el('label', null, 'ชื่อใน LINE'));
   var n = el('input', { readonly: 'readonly' }); n.value = profile.name || ''; view.appendChild(n);
   view.appendChild(el('label', { 'for': 'em' }, 'อีเมลมหาวิทยาลัย (@' + C.EMAIL_DOMAIN + ')'));
-  var em = el('input', { id: 'em', type: 'email', inputmode: 'email', autocomplete: 'email', maxlength: '120', placeholder: 'ชื่อ@' + C.EMAIL_DOMAIN });
-  view.appendChild(em);
+  // the user types only the part before @; the university domain is added automatically
+  var em = el('input', { id: 'em', type: 'text', inputmode: 'email', autocomplete: 'username', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', maxlength: '60', placeholder: 'ชื่อผู้ใช้ เช่น kanta.th' });
+  em.style.flex = '1'; em.style.minWidth = '0';
+  var suf = el('span', null, '@' + C.EMAIL_DOMAIN);
+  suf.style.cssText = 'white-space:nowrap;font-weight:600;color:#475569;padding:0 2px';
+  var grp = el('div', null); grp.style.cssText = 'display:flex;align-items:center;gap:8px';
+  grp.appendChild(em); grp.appendChild(suf);
+  view.appendChild(grp);
   var err = el('div', { 'class': 'err' }); view.appendChild(err);
   var go = el('button', { 'class': 'btn', type: 'button' }, 'ส่งคำขอ'); view.appendChild(go);
   go.onclick = function () {
-    var v = em.value.trim().toLowerCase();
+    var raw = em.value.trim().toLowerCase(), local = raw;
     err.textContent = '';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { err.textContent = 'รูปแบบอีเมลไม่ถูกต้อง'; return; }
-    if (v.slice(v.lastIndexOf('@') + 1) !== C.EMAIL_DOMAIN) { err.textContent = 'กรุณาใช้อีเมล @' + C.EMAIL_DOMAIN; return; }
+    if (raw.indexOf('@') >= 0) { // someone typed the full address: accept it only if it is the university domain
+      if (raw.slice(raw.lastIndexOf('@') + 1) !== C.EMAIL_DOMAIN) { err.textContent = 'กรุณาใช้อีเมล @' + C.EMAIL_DOMAIN; return; }
+      local = raw.slice(0, raw.lastIndexOf('@'));
+    }
+    if (!/^[a-z0-9._+-]+$/.test(local)) { err.textContent = 'กรอกเฉพาะชื่อผู้ใช้ก่อน @ (ตัวอักษรอังกฤษ ตัวเลข . _ -)'; return; }
+    var v = local + '@' + C.EMAIL_DOMAIN;
     go.disabled = true; go.textContent = 'กำลังส่ง…';
     post({ action: 'lineRegister', idToken: idToken, email: v }).then(function (r) {
       if (r.status === 'pending') show('⏳', 'ส่งคำขอแล้ว', ['รอผู้ดูแลอนุมัติ (ใช้เวลาไม่นาน)', 'เมื่ออนุมัติแล้วให้กดเมนูสารบรรณอีกครั้ง']);
