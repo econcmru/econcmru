@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="config.js"></script>
+<title>ระบบสารบรรณออนไลน์ | นิเทศศาสตร์ มรภ.เชียงใหม่</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#0B2B6B; --blue:#1F4FB4; --blue-d:#183F94; --tint:#F3F7FE; --tint2:#E4EDFC;
+  --line:#D8E3F6; --ink:#0F1E3D; --muted:#5A6B8D; --orange:#F7931E; --err:#B42318; --r:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--tint);color:var(--ink);font:15px/1.55 'Noto Sans Thai','Sarabun',system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-text-size-adjust:100%}
+body.lock{overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3,h4{margin:0}
+.muted{color:var(--muted)}
+.hide{display:none!important}
+
+/* ---------- header ---------- */
+.top{background:var(--navy);color:#fff;border-bottom:3px solid var(--orange)}
+.top-in{max-width:1080px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px}
+.logo{flex:none;display:block}
+.brand{flex:1;min-width:0}
+.brand b{display:block;font-size:16px;line-height:1.25}
+.brand span{display:block;font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who{position:relative}
+.who-btn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:99px;padding:6px 14px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.menu{position:absolute;right:0;top:calc(100% + 8px);background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(11,43,107,.2);min-width:240px;padding:6px;z-index:20}
+.menu .info{padding:8px 10px 10px;border-bottom:1px solid var(--line);margin-bottom:4px;font-size:13px;color:var(--muted);word-break:break-all}
+.menu .info b{display:block;color:var(--ink);font-size:14px}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:9px 10px;border-radius:8px}
+.menu button:hover{background:var(--tint)}
+
+/* ---------- tabs ---------- */
+.tabs{background:#fff;border-bottom:1px solid var(--line)}
+.tabs-in{max-width:1080px;margin:0 auto;padding:0 10px;display:flex;gap:2px}
+.tab{border:0;background:none;padding:12px 16px;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-1px}
+.tab.on{color:var(--navy);font-weight:600;border-bottom-color:var(--orange)}
+
+.wrap{max-width:1080px;margin:0 auto;padding:16px}
+
+/* ---------- buttons / inputs ---------- */
+.btn{background:var(--blue);color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:600;transition:background .15s}
+.btn:hover{background:var(--blue-d)}
+.btn.ghost{background:#fff;color:var(--blue);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--tint)}
+.btn.small{padding:6px 11px;font-size:13px;border-radius:8px}
+.btn.danger{background:#fff;color:var(--err);border:1px solid #F1C7C2}
+.btn[disabled]{opacity:.55;cursor:not-allowed}
+.cta{display:inline-flex;align-items:center;gap:10px;background:var(--blue);color:#fff;border:0;border-radius:12px;padding:11px 18px 11px 12px;font-weight:700;font-size:16px;box-shadow:0 4px 12px rgba(31,79,180,.25)}
+.cta:hover{background:var(--blue-d)}
+.cta .plus{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--orange);color:#fff;font-size:20px;line-height:1;font-weight:500}
+.in{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.in:focus{outline:3px solid var(--tint2);border-color:var(--blue)}
+.in[readonly],.in:disabled{background:var(--tint);color:var(--ink)}
+textarea.in{resize:vertical;min-height:44px}
+.lb{display:block;font-size:13px;font-weight:600;color:var(--navy);margin-bottom:12px}
+.lb>.in,.lb>div{margin-top:5px;font-weight:400}
+.hint{font-size:13px;color:var(--muted);margin:2px 0 14px}
+.acts{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+input[type=checkbox]{accent-color:var(--orange);width:17px;height:17px}
+
+/* ---------- toolbar ---------- */
+.bar-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1;min-width:260px}
+.tools .search{flex:1;min-width:180px}
+.tools select.in{width:auto}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.seg button{border:0;background:#fff;padding:9px 13px;color:var(--muted)}
+.seg button.on{background:var(--blue);color:#fff;font-weight:600}
+.count{font-size:13px;margin:4px 2px 10px}
+.h{display:flex;align-items:center;gap:10px;margin:2px 0 4px}
+.h h2{font-size:18px;color:var(--navy)}
+.hbar{width:36px;height:3px;background:var(--orange);border-radius:2px;margin-top:6px}
+
+/* ---------- cards ---------- */
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.doc{cursor:pointer;transition:border-color .15s,box-shadow .15s;display:flex;flex-direction:column;gap:4px}
+.doc:hover{border-color:#9DB8EA;box-shadow:0 4px 14px rgba(31,79,180,.1)}
+.doc.void{background:#F8F9FC}
+.doc.void h3,.doc.void .to{text-decoration:line-through;color:var(--muted)}
+.doc-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.no{font-weight:700;color:var(--blue);font-variant-numeric:tabular-nums;display:inline-flex;align-items:center}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--orange);margin-right:8px;flex:none}
+.doc h3{font-size:15px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.to{font-size:14px;color:var(--ink);overflow-wrap:anywhere}
+.meta{font-size:12.5px;color:var(--muted)}
+.files{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chip{font-size:12px;padding:2px 9px;border-radius:99px;background:var(--tint2);color:var(--navy);white-space:nowrap}
+.chip.void{background:#ECEEF3;color:#666}
+.chip.off{background:#ECEEF3;color:#666}
+.chip.staff{background:var(--navy);color:#fff}
+.perms{display:flex;flex-wrap:wrap;gap:6px 16px;margin:4px 0}
+.perm{display:inline-flex;align-items:center;gap:6px;font-size:14px}
+.perm input{width:auto}
+.fchip{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);background:#fff;color:var(--blue);border-radius:8px;padding:3px 9px;font-size:13px}
+button.fchip:hover{background:var(--tint)}
+.fchip.empty{color:var(--muted);border-style:dashed}
+.fchip i{font-style:normal;font-size:10.5px;font-weight:700;background:var(--tint2);border-radius:4px;padding:0 5px;color:var(--navy)}
+/* ---------- มุมมอง: ไอคอน / รายการ ---------- */
+.vseg button{display:inline-flex;align-items:center;gap:6px;padding:9px 11px}
+.vseg svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.vseg .lbl{font-size:13.5px}
+.fchip.mini{padding:2px 7px;font-size:12px;gap:5px}
+.fchip.mini i{font-size:10px}
+/* ไอคอน */
+.list.icons{grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:10px}
+.tile{align-items:center;text-align:center;padding:14px 10px 12px;gap:5px}
+.ficon{width:46px;height:57px;flex:none}
+.ficon svg{width:100%;height:100%;display:block}
+.fi-pg{fill:var(--tint2);stroke:var(--blue);stroke-width:2;stroke-linejoin:round}
+.fi-fold{fill:#fff;stroke:var(--blue);stroke-width:2;stroke-linejoin:round}
+.fi-ln{stroke:#9DB8EA;stroke-width:2.4;stroke-linecap:round;fill:none}
+.doc.void .ficon{opacity:.45;filter:grayscale(1)}
+.tile .tno{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:13px}
+.tile h3{font-size:13.5px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tile .meta{font-size:12px}
+.tile .mini-files{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;margin-top:3px}
+/* รายการ */
+.list.rows{grid-template-columns:1fr;gap:0;background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.rhead,.row{display:grid;grid-template-columns:178px minmax(0,1fr) 98px 160px 214px;gap:12px;align-items:center;padding:10px 14px}
+.rhead{background:var(--tint);color:var(--muted);font-size:12.5px;font-weight:600;border-bottom:1px solid var(--line)}
+.row.card{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 14px}
+.row.card:last-child{border-bottom:0}
+.row.doc:hover{background:var(--tint);box-shadow:none}
+.row.doc.void{background:#F8F9FC}
+.row h3{font-size:14.5px}
+.row .to{font-size:13px;color:var(--muted)}
+.row .c-no{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.row .no{white-space:nowrap}
+.row .c-date,.row .c-own{font-size:13px;color:var(--muted)}
+.row .c-files{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.tile .ek{display:none}
+@media(min-width:861px){.row .el,.row .ek{display:none}}
+@media(max-width:860px){
+  .rhead{display:none}
+  .row.card{grid-template-columns:1fr auto;grid-template-areas:"no date" "title title" "own own" "files files";gap:3px 10px;padding:12px 14px}
+  .row .c-no{grid-area:no}.row .c-title{grid-area:title}.row .c-date{grid-area:date;text-align:right}
+  .row .c-own{grid-area:own;font-size:12.5px}.row .c-files{grid-area:files;justify-content:flex-start;margin-top:4px}
+}
+@media(max-width:600px){.vseg .lbl{display:none}.vseg button{padding:9px 12px}.list.icons{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.empty-state{grid-column:1/-1;text-align:center;padding:36px 16px;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:var(--r)}
+
+/* ---------- modal ---------- */
+.ov{position:fixed;inset:0;background:rgba(11,43,107,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50;overflow:auto}
+.sheet{background:#fff;border-radius:18px;width:100%;max-width:580px;max-height:calc(100vh - 32px);display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(11,43,107,.3)}
+.sheet-h{display:flex;justify-content:space-between;align-items:flex-start;padding:18px 20px 8px}
+.sheet-h h2{font-size:18px;color:var(--navy)}
+.x{border:0;background:var(--tint);width:32px;height:32px;border-radius:50%;font-size:20px;line-height:1;color:var(--muted)}
+.sheet-b{padding:8px 20px 20px;overflow:auto}
+.big-no{font-size:26px;font-weight:700;color:var(--blue);margin:2px 0 6px;overflow-wrap:anywhere}
+.sect{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.sect h4{font-size:14px;color:var(--navy);margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.sect h4:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--orange)}
+.frow{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.frow .fl{font-weight:600;font-size:14px}
+.frow .fi{font-size:13px;color:var(--muted);margin:2px 0 8px;overflow-wrap:anywhere}
+.frow .fa{display:flex;gap:6px;flex-wrap:wrap}
+.banner{background:#F8F9FC;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;font-size:14px}
+details summary{cursor:pointer;color:var(--blue);font-size:14px;padding:4px 0}
+.hist{font-size:13px;margin-top:6px}
+.hist .row{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line)}
+.hist .row:last-child{border-bottom:0}
+.done{text-align:center;padding:6px 0 0}
+.ok{width:46px;height:46px;border-radius:50%;background:var(--tint2);color:var(--blue);display:grid;place-items:center;margin:4px auto 8px;font-size:24px;font-weight:700;border-bottom:3px solid var(--orange)}
+.ulist{font-size:13.5px;text-align:left;margin:12px 0 0;padding:0;list-style:none}
+.ulist li{padding:5px 0}
+
+/* ---------- users / report ---------- */
+.rm{border:0;background:var(--tint);width:32px;height:32px;border-radius:50%;font-size:20px;line-height:1;color:var(--muted);flex:none}
+.erow{display:flex;gap:8px;align-items:flex-start;margin-bottom:8px}
+.en-no{width:22px;padding-top:10px;color:var(--muted);font-size:13px;flex:none}
+.en-in{flex:1;display:grid;gap:6px;min-width:0}
+.emails{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.emails span{font-size:12.5px;background:var(--tint);border:1px solid var(--line);border-radius:6px;padding:1px 8px;overflow-wrap:anywhere}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:14px 0}
+.stat{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;position:relative}
+.stat b{display:block;font-size:28px;color:var(--navy);line-height:1.1}
+.stat span{font-size:13px;color:var(--muted)}
+.stat:after{content:"";position:absolute;top:0;left:16px;width:26px;height:3px;background:var(--orange);border-radius:0 0 3px 3px}
+
+/* ---------- login ---------- */
+.login{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(180deg,#fff 0,var(--tint) 100%)}
+.login-card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:28px 24px;width:100%;max-width:400px;text-align:center;box-shadow:0 12px 36px rgba(31,79,180,.12)}
+.login-card .logo{margin:0 auto 12px}
+.login-card h1{font-size:21px;color:var(--navy)}
+.login-card p{margin:6px 0 0;font-size:14px}
+.login-card .hbar{margin:14px auto 18px}
+.login-card form{text-align:left}
+.login-card .btn{width:100%;margin-top:6px}
+.login-card .row{display:flex;justify-content:space-between;gap:8px;margin-top:12px;font-size:13.5px}
+.login-card .row button{background:none;border:0;color:var(--blue);padding:2px 0}
+.otp{font-size:26px;letter-spacing:10px;text-align:center;font-weight:700;color:var(--navy)}
+.remember{display:flex;align-items:center;gap:8px;margin:4px 0 10px;font-size:14px}
+
+/* ---------- toast ---------- */
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:var(--navy);color:#fff;padding:11px 18px;border-radius:12px;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:calc(100vw - 32px);border-left:4px solid var(--orange);font-size:14px}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.err{background:var(--err);border-left-color:#fff}
+
+@media(max-width:600px){
+  .who-btn{max-width:132px}
+  .ov{align-items:flex-end;padding:0}
+  .sheet{border-radius:18px 18px 0 0;max-height:94vh}
+  .two{grid-template-columns:1fr}
+  .list{grid-template-columns:1fr}
+  .tools{min-width:100%}
+  .cta{width:100%;justify-content:center}
+}
+</style>
+</head>
+<body>
+<div id="app"><div class="login"><div class="login-card"><p class="muted">กำลังโหลด…</p></div></div></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<noscript>ต้องเปิด JavaScript เพื่อใช้งานระบบนี้</noscript>
+
+<script>
+(function () {
+'use strict';
+
+var KEY = 'sarabun_token_v1';
+var TH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+var EXT = { word: ['doc', 'docx'], pdf: ['pdf'] };
+var KIND_LABEL = { word: 'Word', pdf: 'PDF' };
+var S = { token: null, me: null, cfg: { max_mb: 10 }, docs: [], year: null, years: [], q: '', mine: false, tab: 'docs', users: null };
+var ROLE_LABEL = { admin: 'ผู้ดูแลระบบ (admin)', head: 'หัวหน้าภาควิชา', staff: 'เจ้าหน้าที่', teacher: 'อาจารย์', adjunct: 'อาจารย์พิเศษ' };
+var PERM_LABEL = { edit_all: 'แก้ไขทุกฉบับ', void: 'ยกเลิกเลข', export: 'ส่งออก CSV' };
+function can(p) { return !!(S.me && (S.me.isAdmin || (S.me.perms || []).indexOf(p) >= 0)); }
+var L = { step: 1, email: '', minutes: 10, busy: false };
+
+// ---------- helpers ----------
+function $(s, el) { return (el || document).querySelector(s); }
+function $$(s, el) { return [].slice.call((el || document).querySelectorAll(s)); }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function msg(e) {
+  var m = (e && e.message) ? e.message : String(e);
+  return m.replace(/^(Error|Exception):\s*/, '');
+}
+function thDate(iso) {
+  var p = String(iso || '').split('-');
+  if (p.length < 3) return '';
+  return (+p[2]) + ' ' + TH[+p[1] - 1] + ' ' + (+p[0] + 543);
+}
+function thTime(ts) { return ts ? thDate(ts.slice(0, 10)) + ' ' + ts.slice(11, 16) + ' น.' : ''; }
+function fmtSize(n) {
+  n = +n || 0;
+  return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+}
+function todayIso() { return new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); }
+function safeStore(type) {
+  try { var s = window[type + 'Storage']; s.setItem('__t', '1'); s.removeItem('__t'); return s; }
+  catch (e) {
+    var m = {};
+    return {
+      getItem: function (k) { return m.hasOwnProperty(k) ? m[k] : null; },
+      setItem: function (k, v) { m[k] = String(v); },
+      removeItem: function (k) { delete m[k]; }
+    };
+  }
+}
+var ls = safeStore('local'), ss = safeStore('session');
+function deviceName() {
+  var u = navigator.userAgent;
+  var os = /iPhone|iPad/.test(u) ? 'iOS' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : 'อื่นๆ';
+  var br = /Edg\//.test(u) ? 'Edge' : /CriOS|Chrome\//.test(u) ? 'Chrome' : /Safari\//.test(u) ? 'Safari' : /Firefox\//.test(u) ? 'Firefox' : 'เบราว์เซอร์';
+  return br + ' บน ' + os;
+}
+var tt;
+function toast(t, err) {
+  var el = $('#toast');
+  el.textContent = t;
+  el.className = 'toast show' + (err ? ' err' : '');
+  clearTimeout(tt);
+  tt = setTimeout(function () { el.className = 'toast'; }, 3800);
+}
+function copyText(t) {
+  try { if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t); } catch (e) {}
+  return new Promise(function (res, rej) {
+    var a = document.createElement('textarea');
+    a.value = t; a.style.position = 'fixed'; a.style.opacity = '0';
+    document.body.appendChild(a); a.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    a.remove();
+    ok ? res() : rej();
+  });
+}
+function LOGO(n) {
+  return '<svg class="logo" width="' + n + '" height="' + n + '" viewBox="0 0 40 40" aria-hidden="true">' +
+    '<rect width="40" height="40" rx="10" fill="#2A5FCC"/>' +
+    '<path d="M12 9h11l6 6v16a1 1 0 0 1-1 1H12a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1z" fill="#fff"/>' +
+    '<path d="M23 9l6 6h-5a1 1 0 0 1-1-1z" fill="#F7931E"/>' +
+    '<rect x="14.5" y="19" width="11" height="2" rx="1" fill="#1F4FB4"/>' +
+    '<rect x="14.5" y="24" width="8" height="2" rx="1" fill="#1F4FB4"/></svg>';
+}
+
+// ---------- server calls ----------
+/*API_IMPL*/
+var API_URL = (window.EDOC_CONFIG || {}).API_URL || '';
+function api(name) {
+  var args = [].slice.call(arguments, 1);
+  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'api', fn: name, args: args }), redirect: 'follow' })
+    .then(function (r) { return r.json(); })
+    .then(function (j) { if (!j.ok) throw new Error(j.error || 'เกิดข้อผิดพลาด'); return j.data; });
+}
+/*END_API_IMPL*/
+function call(name) {
+  var args = [name, S.token].concat([].slice.call(arguments, 1));
+  return api.apply(null, args).catch(function (e) {
+    if (/AUTH_REQUIRED/.test(msg(e))) { dropSession('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่'); }
+    throw e;
+  });
+}
+function dropSession(note) {
+  ls.removeItem(KEY); ss.removeItem(KEY);
+  S.token = null; S.me = null; S.users = null; S.docs = [];
+  $$('.ov').forEach(function (o) { o.remove(); });
+  document.body.classList.remove('lock');
+  L = { step: 1, email: L.email, minutes: 10, busy: false };
+  render();
+  if (note) toast(note, true);
+}
+
+// ---------- modal ----------
+function modal(title) {
+  var ov = document.createElement('div');
+  ov.className = 'ov';
+  ov.innerHTML = '<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-h"><div><h2></h2><div class="hbar"></div></div>' +
+    '<button class="x" type="button" aria-label="ปิด">×</button></div><div class="sheet-b"></div></div>';
+  $('h2', ov).textContent = title;
+  document.body.appendChild(ov);
+  document.body.classList.add('lock');
+  var m = { el: ov, body: $('.sheet-b', ov) };
+  function onKey(e) {
+    if (e.key !== 'Escape') return;
+    var all = $$('.ov');
+    if (all[all.length - 1] === ov) m.close();
+  }
+  m.close = function () {
+    ov.remove();
+    document.removeEventListener('keydown', onKey);
+    if (!$('.ov')) document.body.classList.remove('lock');
+    if (m.onClose) m.onClose();
+  };
+  m.title = function (t) { $('h2', ov).textContent = t; };
+  document.addEventListener('keydown', onKey);
+  $('.x', ov).onclick = m.close;
+  ov.addEventListener('mousedown', function (e) { if (e.target === ov) m.close(); });
+  return m;
+}
+function field(label, inner) { return '<label class="lb">' + esc(label) + inner + '</label>'; }
+
+function askText(title, label, okText, initial) {
+  return new Promise(function (res) {
+    var m = modal(title), done = false;
+    function fin(v) { if (done) return; done = true; m.close(); res(v); }
+    m.onClose = function () { if (!done) { done = true; res(null); } };
+    m.body.innerHTML = field(label, '<textarea class="in" rows="3" id="t" maxlength="300"></textarea>') +
+      '<div class="acts"><button class="btn ghost" id="c" type="button">ยกเลิก</button><button class="btn" id="o" type="button"></button></div>';
+    $('#o', m.body).textContent = okText;
+    $('#c', m.body).onclick = function () { fin(null); };
+    $('#o', m.body).onclick = function () {
+      var v = $('#t', m.body).value.trim();
+      if (!v) { $('#t', m.body).focus(); return; }
+      fin(v);
+    };
+    if (initial) $('#t', m.body).value = initial;
+    setTimeout(function () { $('#t', m.body).focus(); }, 60);
+  });
+}
+function confirmBox(title, text, okText) {
+  return new Promise(function (res) {
+    var m = modal(title), done = false;
+    function fin(v) { if (done) return; done = true; m.close(); res(v); }
+    m.onClose = function () { if (!done) { done = true; res(false); } };
+    m.body.innerHTML = '<p id="p"></p><div class="acts"><button class="btn ghost" id="c" type="button">ยกเลิก</button><button class="btn" id="o" type="button"></button></div>';
+    $('#p', m.body).textContent = text;
+    $('#o', m.body).textContent = okText;
+    $('#c', m.body).onclick = function () { fin(false); };
+    $('#o', m.body).onclick = function () { fin(true); };
+  });
+}
+
+// ===================================================================
+// ล็อกอิน
+// ===================================================================
+function renderLogin() {
+  var step1 =
+    '<form id="f1" autocomplete="on">' +
+    field('อีเมลที่ลงทะเบียนไว้', '<input class="in" type="email" name="email" autocomplete="email" inputmode="email" required placeholder="name@gmail.com หรือ name@g.cmru.ac.th">') +
+    '<button class="btn" id="go">ส่งรหัส OTP</button>' +
+    '<p class="hint" style="margin-top:12px;text-align:center">ใช้ได้ทั้ง Gmail ส่วนตัวและอีเมล @g.cmru.ac.th<br>ที่เจ้าหน้าที่ลงทะเบียนไว้ให้</p></form>';
+  var step2 =
+    '<form id="f2" autocomplete="off">' +
+    '<p class="hint" style="text-align:center;margin-bottom:12px">ส่งรหัส 6 หลักไปที่<br><b id="em"></b><br>รหัสใช้ได้ ' + L.minutes + ' นาที</p>' +
+    '<input class="in otp" name="code" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="••••••" required>' +
+    '<label class="remember" style="margin-top:12px"><input type="checkbox" id="rem" checked> จำอุปกรณ์นี้ ไม่ต้องรอรหัสในครั้งต่อไป</label>' +
+    '<button class="btn" id="go">เข้าสู่ระบบ</button>' +
+    '<div class="row"><button type="button" id="back">เปลี่ยนอีเมล</button><button type="button" id="again">ขอรหัสใหม่</button></div></form>';
+
+  $('#app').innerHTML = '<div class="login"><div class="login-card">' + LOGO(56) +
+    '<h1>ระบบสารบรรณออนไลน์</h1><p class="muted">ภาควิชานิเทศศาสตร์ คณะวิทยาการจัดการ<br>มหาวิทยาลัยราชภัฏเชียงใหม่</p><div class="hbar"></div>' +
+    (L.step === 1 ? step1 : step2) + '</div></div>';
+
+  if (L.step === 1) {
+    var f1 = $('#f1');
+    f1.email.value = L.email;
+    f1.onsubmit = function (e) { e.preventDefault(); sendOtp(f1.email.value); };
+    setTimeout(function () { f1.email.focus(); }, 50);
+  } else {
+    var f2 = $('#f2');
+    $('#em').textContent = L.email;
+    f2.onsubmit = function (e) {
+      e.preventDefault();
+      var btn = $('#go'); btn.disabled = true; btn.textContent = 'กำลังตรวจสอบ…';
+      var remember = $('#rem').checked;
+      api('api_verifyOtp', L.email, f2.code.value, deviceName()).then(function (r) {
+        S.token = r.token; S.me = r.user; S.cfg = r.config;
+        (remember ? ls : ss).setItem(KEY, r.token);
+        (remember ? ss : ls).removeItem(KEY);
+        S.tab = 'docs';
+        loadDocs();
+      }).catch(function (err) {
+        toast(msg(err), true); btn.disabled = false; btn.textContent = 'เข้าสู่ระบบ';
+        f2.code.select();
+      });
+    };
+    $('#back').onclick = function () { L.step = 1; renderLogin(); };
+    $('#again').onclick = function () { sendOtp(L.email); };
+    setTimeout(function () { f2.code.focus(); }, 50);
+  }
+}
+function sendOtp(email) {
+  var btn = $('#go');
+  if (btn) { btn.disabled = true; btn.textContent = 'กำลังส่งรหัส…'; }
+  L.email = String(email || '').trim().toLowerCase();
+  api('api_requestOtp', L.email).then(function (r) {
+    L.step = 2; L.minutes = r.minutes || 10;
+    renderLogin();
+    toast('ส่งรหัสไปที่อีเมลแล้ว');
+  }).catch(function (err) {
+    toast(msg(err), true);
+    if (btn) { btn.disabled = false; btn.textContent = L.step === 1 ? 'ส่งรหัส OTP' : 'เข้าสู่ระบบ'; }
+  });
+}
+
+// ===================================================================
+// เปลือกแอป
+// ===================================================================
+function render() {
+  if (!S.me) return renderLogin();
+  renderApp();
+}
+
+function renderApp() {
+  var tabs = [['docs', 'เอกสาร']];
+  if (S.me.isAdmin) tabs.push(['users', 'ผู้ใช้']);
+  if (can('export')) tabs.push(['report', 'รายงาน']);
+  if (!tabs.some(function (t) { return t[0] === S.tab; })) S.tab = 'docs';
+  $('#app').innerHTML =
+    '<header class="top"><div class="top-in">' + LOGO(34) +
+    '<div class="brand"><b>สารบรรณออนไลน์</b><span>ภาควิชานิเทศศาสตร์ มรภ.เชียงใหม่</span></div>' +
+    '<div class="who"><button class="who-btn" id="whoBtn"></button>' +
+    '<div class="menu hide" id="menu"><div class="info"><b id="mn"></b><span id="mr"></span><br><span id="me"></span></div>' +
+    '<button id="acc">บัญชีของฉัน</button><button id="lo">ออกจากระบบเครื่องนี้</button><button id="loAll">ออกจากระบบทุกเครื่อง</button></div></div></div></header>' +
+    '<nav class="tabs"><div class="tabs-in">' +
+    tabs.map(function (t) { return '<button class="tab' + (S.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') +
+    '</div></nav><main class="wrap" id="main"></main>';
+
+  $('#whoBtn').textContent = S.me.name + ' ▾';
+  $('#mn').textContent = S.me.name;
+  $('#mr').textContent = ROLE_LABEL[S.me.role] || 'อาจารย์';
+  $('#me').textContent = (S.me.emails || []).join(', ');
+  $('#whoBtn').onclick = function (e) { e.stopPropagation(); $('#menu').classList.toggle('hide'); };
+  document.onclick = function () { var mn = $('#menu'); if (mn) mn.classList.add('hide'); };
+  $('#acc').onclick = openAccount;
+  $('#lo').onclick = function () { call('api_logout').catch(function () {}).then(function () { dropSession('ออกจากระบบแล้ว'); }); };
+  $('#loAll').onclick = function () { call('api_logoutAll').catch(function () {}).then(function () { dropSession('ออกจากระบบทุกเครื่องแล้ว'); }); };
+  $$('.tab').forEach(function (b) {
+    b.onclick = function () { S.tab = b.getAttribute('data-tab'); renderApp(); };
+  });
+  renderMain();
+}
+
+function renderMain() {
+  if (S.tab === 'users') return renderUsers();
+  if (S.tab === 'report') return renderReport();
+  renderDocs();
+}
+
+// ===================================================================
+// เอกสาร
+// ===================================================================
+function loadDocs(year) {
+  return call('api_listDocs', year || S.year || null).then(function (r) {
+    S.docs = r.docs; S.year = r.year; S.years = r.years;
+    render();
+  }).catch(function (e) { if (S.me) { render(); toast(msg(e), true); } });
+}
+function getDoc(key) { return S.docs.filter(function (d) { return d.doc_key === key; })[0]; }
+function upsert(doc) {
+  var i = S.docs.map(function (d) { return d.doc_key; }).indexOf(doc.doc_key);
+  if (i >= 0) S.docs[i] = doc;
+  else if (doc.year_be === S.year) S.docs.unshift(doc);
+}
+
+var VKEY = 'sarabun_view_v1';
+var ICON_GRID = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>';
+var ICON_LIST = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6.5H20M8.5 12H20M8.5 17.5H20"/><circle cx="4.6" cy="6.5" r=".6"/><circle cx="4.6" cy="12" r=".6"/><circle cx="4.6" cy="17.5" r=".6"/></svg>';
+var FILE_SVG = '<svg viewBox="0 0 52 64" aria-hidden="true"><path class="fi-pg" d="M6 2h28l12 12v46a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path class="fi-fold" d="M34 2v12h12"/><path class="fi-ln" d="M13 30h26M13 38h26M13 46h16"/></svg>';
+
+function renderDocs() {
+  if (!S.view) S.view = ls.getItem(VKEY) === 'icon' ? 'icon' : 'list';
+  var years = S.years.length ? S.years : [S.cfg.year_be];
+  $('#main').innerHTML =
+    '<div class="bar-row"><button class="cta" id="newBtn"><span class="plus">+</span> ขอเลขใหม่</button>' +
+    '<div class="tools"><input class="in search" id="q" type="search" placeholder="ค้นหาเลขที่ ชื่อเรื่อง…" aria-label="ค้นหา เลขที่ ชื่อเรื่อง เรียน ผู้บันทึก"><select class="in" id="yr" aria-label="ปี พ.ศ.">' +
+    years.map(function (y) { return '<option value="' + y + '"' + (y === S.year ? ' selected' : '') + '>พ.ศ. ' + y + '</option>'; }).join('') +
+    '</select><div class="seg"><button data-m="all">ทั้งหมด</button><button data-m="mine">ของฉัน</button></div>' +
+    '<div class="seg vseg" role="group" aria-label="รูปแบบการแสดงผล">' +
+    '<button type="button" data-v="icon" title="มุมมองไอคอน" aria-label="มุมมองไอคอน">' + ICON_GRID + '<span class="lbl">ไอคอน</span></button>' +
+    '<button type="button" data-v="list" title="มุมมองรายการ" aria-label="มุมมองรายการ">' + ICON_LIST + '<span class="lbl">รายการ</span></button></div>' +
+    '<button class="btn ghost small" id="rf">รีเฟรช</button></div></div>' +
+    '<div class="count" id="count"></div><div class="list" id="list"></div>';
+  $('#q').value = S.q;
+  $('#q').oninput = function () { S.q = this.value; renderList(); };
+  $('#yr').onchange = function () { loadDocs(+this.value); };
+  $('#rf').onclick = function () { loadDocs().then(function () { toast('อัปเดตรายการแล้ว'); }); };
+  $$('.seg:not(.vseg) button').forEach(function (b) {
+    b.onclick = function () { S.mine = b.getAttribute('data-m') === 'mine'; markSeg(); renderList(); };
+  });
+  $$('.vseg button').forEach(function (b) {
+    b.onclick = function () {
+      S.view = b.getAttribute('data-v') === 'icon' ? 'icon' : 'list';
+      try { ls.setItem(VKEY, S.view); } catch (e) {}
+      markSeg(); renderList();
+    };
+  });
+  $('#newBtn').onclick = openNew;
+  $('#list').onclick = function (e) {
+    var dl = e.target.closest('[data-dl]');
+    if (dl) { e.stopPropagation(); return download(dl.getAttribute('data-dl')); }
+    var card = e.target.closest('.doc');
+    if (card) openDoc(card.getAttribute('data-key'));
+  };
+  markSeg();
+  renderList();
+}
+function markSeg() {
+  $$('.seg:not(.vseg) button').forEach(function (b) {
+    b.classList.toggle('on', (b.getAttribute('data-m') === 'mine') === S.mine);
+  });
+  $$('.vseg button').forEach(function (b) {
+    var on = b.getAttribute('data-v') === S.view;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+function miniChip(f, kind) {
+  if (!f) return '<span class="fchip mini empty"><i>' + KIND_LABEL[kind] + '</i> –</span>';
+  return '<button class="fchip mini" type="button" data-dl="' + esc(f.file_id) + '" title="ดาวน์โหลด ' + esc(f.filename) + '"><i>' + KIND_LABEL[kind] + '</i> v' + f.version + '</button>';
+}
+function fileChip(f, kind) {
+  if (!f) return '<span class="fchip empty"><i>' + KIND_LABEL[kind] + '</i> ยังไม่มีไฟล์</span>';
+  return '<button class="fchip" type="button" data-dl="' + esc(f.file_id) + '" title="' + esc(f.filename) + '"><i>' + KIND_LABEL[kind] + '</i> v' + f.version + ' · ดาวน์โหลด</button>';
+}
+function enclChip(d) {
+  var n = (d.enclosures || []).length;
+  if (!n) return '';
+  var k = d.enclosures.filter(function (e) { return e.file; }).length;
+  return '<span class="fchip mini" title="สิ่งที่ส่งมาด้วย ' + n + ' รายการ' + (k ? ' · มีไฟล์ ' + k : '') + '"><i>แนบ</i><span class="et"><span class="el">สิ่งที่ส่งมาด้วย </span>' + n + '<span class="ek">' + (k ? ' · มีไฟล์ ' + k : '') + '</span></span></span>';
+}
+function renderList() {
+  var q = S.q.trim().toLowerCase();
+  var rows = S.docs.filter(function (d) {
+    if (S.mine && d.owner_id !== S.me.user_id) return false;
+    if (!q) return true;
+    return [d.doc_no, d.title, d.to, d.owner_name].concat((d.enclosures || []).map(function (e) { return e.label; })).join(' ').toLowerCase().indexOf(q) >= 0;
+  });
+  $('#count').textContent = 'แสดง ' + rows.length + ' จาก ' + S.docs.length + ' รายการ · พ.ศ. ' + S.year;
+  var icons = S.view === 'icon', el = $('#list');
+  el.className = 'list ' + (icons ? 'icons' : 'rows');
+  if (!rows.length) { el.innerHTML = '<div class="empty-state">ยังไม่มีรายการที่ตรงกับเงื่อนไข</div>'; return; }
+  var head = icons ? '' : '<div class="rhead" aria-hidden="true"><span>เลขที่</span><span>ชื่อเรื่อง / เรียน</span><span>วันที่</span><span>ผู้บันทึก</span><span style="text-align:right">ไฟล์</span></div>';
+  el.innerHTML = head + rows.map(function (d) {
+    var voidCls = d.status === 'void' ? ' void' : '', vchip = d.status === 'void' ? '<span class="chip void">ยกเลิก</span>' : '';
+    var no = '<span class="no"><i class="dot"></i>' + esc(d.doc_no) + '</span>';
+    var files = miniChip(d.files.word, 'word') + miniChip(d.files.pdf, 'pdf') + enclChip(d);
+    if (icons) {
+      return '<article class="card doc tile' + voidCls + '" data-key="' + esc(d.doc_key) + '">' +
+        '<div class="ficon">' + FILE_SVG + '</div><div class="tno">' + no + vchip + '</div>' +
+        '<h3>' + esc(d.title) + '</h3><div class="meta">' + thDate(d.date) + ' · ' + esc(d.owner_name) + '</div>' +
+        '<div class="mini-files">' + files + '</div></article>';
+    }
+    return '<article class="card doc row' + voidCls + '" data-key="' + esc(d.doc_key) + '">' +
+      '<div class="c-no">' + no + vchip + '</div>' +
+      '<div class="c-title"><h3>' + esc(d.title) + '</h3><div class="to">เรียน ' + esc(d.to) + '</div></div>' +
+      '<span class="c-date">' + thDate(d.date) + '</span><span class="c-own">' + esc(d.owner_name) + '</span>' +
+      '<div class="c-files">' + files + '</div></article>';
+  }).join('');
+}
+
+// ---------- ดาวน์โหลดไฟล์ ----------
+function download(fileId) {
+  toast('กำลังเตรียมไฟล์…');
+  call('api_getFile', fileId).then(function (r) {
+    var bin = atob(r.base64), u8 = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    var url = URL.createObjectURL(new Blob([u8], { type: r.mime }));
+    var a = document.createElement('a');
+    a.href = url; a.download = r.name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 5000);
+  }).catch(function (e) { toast(msg(e), true); });
+}
+
+// ---------- อัปโหลด ----------
+function checkFile(kind, file) {
+  var ext = (file.name.split('.').pop() || '').toLowerCase();
+  if (EXT[kind].indexOf(ext) < 0) return 'ช่อง ' + KIND_LABEL[kind] + ' รับเฉพาะไฟล์ .' + EXT[kind].join(' / .');
+  if (!file.size) return 'ไฟล์ว่างเปล่า';
+  if (file.size > S.cfg.max_mb * 1048576) return 'ไฟล์ใหญ่เกิน ' + S.cfg.max_mb + ' MB';
+  return '';
+}
+function readB64(file) {
+  return new Promise(function (res, rej) {
+    var rd = new FileReader();
+    rd.onerror = function () { rej(new Error('อ่านไฟล์ไม่สำเร็จ')); };
+    rd.onload = function () { res(String(rd.result).split(',')[1] || ''); };
+    rd.readAsDataURL(file);
+  });
+}
+function uploadFile(key, kind, file) {
+  return readB64(file).then(function (b64) { return call('api_uploadFile', key, kind, file.name, b64); });
+}
+// สิ่งที่ส่งมาด้วย: รับ Word หรือ PDF
+function checkEncl(file) {
+  var ext = (file.name.split('.').pop() || '').toLowerCase();
+  if (['doc', 'docx', 'pdf'].indexOf(ext) < 0) return 'สิ่งที่ส่งมาด้วยรับเฉพาะไฟล์ .doc / .docx / .pdf';
+  if (!file.size) return 'ไฟล์ว่างเปล่า';
+  if (file.size > S.cfg.max_mb * 1048576) return 'ไฟล์ใหญ่เกิน ' + S.cfg.max_mb + ' MB';
+  return '';
+}
+function addEncl(key, label, file) {
+  if (!file) return call('api_addEnclosure', key, label, '', '');
+  return readB64(file).then(function (b64) { return call('api_addEnclosure', key, label, file.name, b64); });
+}
+function openAddEncl(key, after) {
+  var m = modal('เพิ่มสิ่งที่ส่งมาด้วย');
+  m.body.innerHTML = '<form id="af">' +
+    field('ชื่อรายการ *', '<input class="in" name="label" maxlength="200" required placeholder="เช่น แบบเสนอโครงการ">') +
+    field('ไฟล์ Word / PDF (ไม่บังคับ)', '<input class="in" type="file" name="file" accept=".doc,.docx,.pdf">') +
+    '<div class="acts"><button type="button" class="btn ghost" id="cn">ยกเลิก</button><button class="btn" id="ok">เพิ่มรายการ</button></div></form>';
+  var f = $('#af', m.body);
+  $('#cn', m.body).onclick = m.close;
+  setTimeout(function () { f.elements.label.focus(); }, 60);
+  f.onsubmit = function (e) {
+    e.preventDefault();
+    var file = f.elements.file.files[0];
+    var bad = file ? checkEncl(file) : '';
+    if (bad) return toast(bad, true);
+    var b = $('#ok', m.body); b.disabled = true; b.textContent = 'กำลังบันทึก…';
+    addEncl(key, f.elements.label.value, file).then(function (nd) {
+      upsert(nd); renderList(); m.close(); toast('เพิ่มสิ่งที่ส่งมาด้วยแล้ว'); if (after) after();
+    }).catch(function (err) { toast(msg(err), true); b.disabled = false; b.textContent = 'เพิ่มรายการ'; });
+  };
+}
+
+// ---------- ขอเลขใหม่ ----------
+function openNew() {
+  var m = modal('ขอเลขใหม่');
+  m.body.innerHTML =
+    '<form id="f" autocomplete="off">' +
+    field('ชื่อเรื่อง *', '<textarea class="in" name="title" rows="2" required maxlength="300"></textarea>') +
+    field('เรียน *', '<input class="in" name="to" required maxlength="200" placeholder="เช่น คณบดีคณะวิทยาการจัดการ">') +
+    field('วันที่', '<input class="in" type="date" name="date" value="' + todayIso() + '">') +
+    '<div class="sect" style="margin-top:4px"><h4>ไฟล์บันทึกข้อความ</h4><div class="two">' +
+    field('Word (ไม่บังคับ)', '<input class="in" type="file" name="word" accept=".doc,.docx">') +
+    field('PDF (ไม่บังคับ)', '<input class="in" type="file" name="pdf" accept=".pdf">') + '</div></div>' +
+    '<div class="sect" style="margin-top:4px"><h4>สิ่งที่ส่งมาด้วย (ถ้ามี)</h4><div id="el"></div>' +
+    '<button type="button" class="btn ghost small" id="addE">+ เพิ่มสิ่งที่ส่งมาด้วย</button>' +
+    '<p class="hint" style="margin-top:8px">ใส่ชื่อรายการ และแนบไฟล์ Word/PDF ได้ ไม่แนบไฟล์ก็ได้ เช่น "แบบฟอร์ม 1 ชุด"</p></div>' +
+    '<p class="hint">ระบบออกเลขให้ทันทีที่กดบันทึก แนบหรือเปลี่ยนไฟล์ภายหลังได้ (ไฟล์ละไม่เกิน ' + S.cfg.max_mb + ' MB)</p>' +
+    '<div class="acts"><button type="button" class="btn ghost" id="cancel">ยกเลิก</button><button class="btn" id="save">บันทึกและรับเลขที่</button></div></form>';
+  var f = $('#f', m.body);
+  $('#cancel', m.body).onclick = m.close;
+  setTimeout(function () { f.elements.title.focus(); }, 60);
+  var maxE = S.cfg.max_encl || 5;
+  function renum() { $$('.erow', m.body).forEach(function (r, i) { $('.en-no', r).textContent = (i + 1) + '.'; }); }
+  function addRow() {
+    var box = $('#el', m.body);
+    if (box.children.length >= maxE) return toast('เพิ่มได้ไม่เกิน ' + maxE + ' รายการ', true);
+    var r = document.createElement('div');
+    r.className = 'erow';
+    r.innerHTML = '<span class="en-no"></span><div class="en-in"><input class="in el" maxlength="200" placeholder="ชื่อสิ่งที่ส่งมาด้วย เช่น แบบเสนอโครงการ">' +
+      '<input class="in ef" type="file" accept=".doc,.docx,.pdf"></div><button type="button" class="rm" aria-label="ลบรายการนี้">×</button>';
+    box.appendChild(r);
+    $('.rm', r).onclick = function () { r.remove(); renum(); };
+    renum();
+    $('.el', r).focus();
+  }
+  $('#addE', m.body).onclick = addRow;
+  f.onsubmit = function (e) {
+    e.preventDefault();
+    var files = { word: f.word.files[0], pdf: f.pdf.files[0] };
+    var bad = '';
+    ['word', 'pdf'].forEach(function (k) { if (!bad && files[k]) bad = checkFile(k, files[k]); });
+    var encl = [];
+    $$('.erow', m.body).forEach(function (r) {
+      var label = $('.el', r).value.trim(), file = $('.ef', r).files[0];
+      if (!label && !file) return;
+      if (file && !bad) bad = checkEncl(file);
+      if (!label && file) label = file.name.replace(/\.[^.]+$/, '');
+      encl.push({ label: label, file: file });
+    });
+    if (bad) return toast(bad, true);
+    var btn = $('#save', m.body);
+    btn.disabled = true; btn.textContent = 'กำลังออกเลข…';
+    var data = { title: f.elements.title.value, to: f.to.value, date: f.date.value };
+    var created, results = [];
+    call('api_createDoc', data).then(function (doc) {
+      created = doc; upsert(doc);
+      var chain = Promise.resolve();
+      ['word', 'pdf'].forEach(function (k) {
+        if (!files[k]) return;
+        chain = chain.then(function () {
+          btn.textContent = 'กำลังอัปโหลด ' + KIND_LABEL[k] + '…';
+          return uploadFile(created.doc_key, k, files[k]).then(function (d) {
+            created = d; upsert(d); results.push('✓ ' + KIND_LABEL[k] + ': ' + files[k].name);
+          }).catch(function (err) {
+            results.push('✗ ' + KIND_LABEL[k] + ': ' + msg(err) + ' (แนบใหม่ได้ที่หน้ารายละเอียด)');
+          });
+        });
+      });
+      encl.forEach(function (en, i) {
+        chain = chain.then(function () {
+          btn.textContent = 'กำลังแนบสิ่งที่ส่งมาด้วย ' + (i + 1) + '…';
+          return addEncl(created.doc_key, en.label, en.file).then(function (d) {
+            created = d; upsert(d); results.push('✓ สิ่งที่ส่งมาด้วย ' + (i + 1) + ': ' + en.label);
+          }).catch(function (err) {
+            results.push('✗ สิ่งที่ส่งมาด้วย ' + (i + 1) + ': ' + msg(err) + ' (เพิ่มใหม่ได้ที่หน้ารายละเอียด)');
+          });
+        });
+      });
+      return chain;
+    }).then(function () {
+      showDone(m, created, results);
+      renderList();
+    }).catch(function (err) {
+      toast(msg(err), true); btn.disabled = false; btn.textContent = 'บันทึกและรับเลขที่';
+    });
+  };
+}
+function showDone(m, doc, results) {
+  m.title('ได้เลขที่แล้ว');
+  m.body.innerHTML =
+    '<div class="done"><div class="ok">✓</div><div class="muted">เลขที่หนังสือ</div><div class="big-no"></div>' +
+    '<button class="btn ghost small" id="cp" type="button">คัดลอกเลขที่</button><p class="to" style="margin-top:12px"></p>' +
+    '<ul class="ulist"></ul></div>' +
+    '<div class="acts"><button class="btn ghost" id="again" type="button">ขอเลขอีกฉบับ</button><button class="btn" id="fin" type="button">เสร็จสิ้น</button></div>';
+  $('.big-no', m.body).textContent = doc.doc_no;
+  $('.to', m.body).textContent = doc.title;
+  $('.ulist', m.body).innerHTML = results.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
+  $('#cp', m.body).onclick = function () {
+    copyText(doc.doc_no).then(function () { toast('คัดลอกเลขที่แล้ว'); }, function () { toast('คัดลอกไม่สำเร็จ ลองเลือกข้อความเอง', true); });
+  };
+  $('#fin', m.body).onclick = m.close;
+  $('#again', m.body).onclick = function () { m.close(); openNew(); };
+}
+
+// ---------- รายละเอียดเอกสาร ----------
+function openDoc(key) {
+  if (!getDoc(key)) return;
+  var m = modal('รายละเอียดเอกสาร');
+  var canVoid = can('void');
+
+  function fileRow(d, kind) {
+    var f = d.files[kind];
+    var info = f ? esc(f.filename) + ' · v' + f.version + ' · ' + fmtSize(f.size) + '<br>อัปโหลดโดย ' + esc(f.uploaded_by) + ' · ' + thTime(f.uploaded_at) : 'ยังไม่มีไฟล์';
+    return '<div class="frow" data-kind="' + kind + '"><div class="fl">บันทึกข้อความ · ' + KIND_LABEL[kind] + ' <span class="muted" style="font-weight:400">(.' + EXT[kind].join(', .') + ')</span></div>' +
+      '<div class="fi">' + info + '</div><div class="fa">' +
+      (f ? '<button class="btn ghost small" data-act="dl" data-id="' + esc(f.file_id) + '">ดาวน์โหลด</button>' : '') +
+      (d.canEdit ? '<button class="btn ghost small" data-act="up">' + (f ? 'เปลี่ยนไฟล์' : 'อัปโหลด') + '</button>' : '') +
+      (d.canEdit && f ? '<button class="btn danger small" data-act="rm">ลบไฟล์</button>' : '') +
+      '<input type="file" class="hide" accept="' + EXT[kind].map(function (x) { return '.' + x; }).join(',') + '"></div></div>';
+  }
+
+  function enclSection(d) {
+    var max = S.cfg.max_encl || 5, list = d.enclosures || [];
+    var items = list.map(function (e) {
+      var f = e.file;
+      var info = f ? esc(f.filename) + ' · v' + f.version + ' · ' + fmtSize(f.size) + '<br>อัปโหลดโดย ' + esc(f.uploaded_by) + ' · ' + thTime(f.uploaded_at) : 'ยังไม่มีไฟล์ (ระบุเป็นรายการเท่านั้น)';
+      return '<div class="frow en" data-en="' + esc(e.encl_id) + '"><div class="fl">' + e.no + '. <span class="elabel"></span></div><div class="fi">' + info + '</div><div class="fa">' +
+        (f ? '<button class="btn ghost small" data-act="dl" data-id="' + esc(f.file_id) + '">ดาวน์โหลด</button>' : '') +
+        (d.canEdit ? '<button class="btn ghost small" data-act="up">' + (f ? 'เปลี่ยนไฟล์' : 'แนบไฟล์') + '</button>' +
+          '<button class="btn ghost small" data-act="ren">แก้ชื่อ</button><button class="btn danger small" data-act="del">ลบรายการ</button>' : '') +
+        '<input type="file" class="hide" accept=".doc,.docx,.pdf"></div></div>';
+    }).join('');
+    return '<div class="sect"><h4>สิ่งที่ส่งมาด้วย</h4>' + (items || '<p class="hint">ไม่มีสิ่งที่ส่งมาด้วย</p>') +
+      (d.canEdit && list.length < max ? '<button class="btn ghost small" type="button" id="addEn">+ เพิ่มสิ่งที่ส่งมาด้วย</button>' : '') + '</div>';
+  }
+
+  function paint() {
+    var d = getDoc(key);
+    if (!d) return m.close();
+    var ro = d.canEdit ? '' : ' readonly';
+    m.body.innerHTML =
+      '<div class="no big-no"><i class="dot"></i><span id="no"></span></div>' +
+      '<div class="meta">ผู้บันทึก ' + esc(d.owner_name) + ' · บันทึกเมื่อ ' + thTime(d.created_at) + (d.updated_at !== d.created_at ? ' · แก้ไขล่าสุด ' + thTime(d.updated_at) : '') + '</div>' +
+      (d.status === 'void' ? '<div class="banner"><b>เลขนี้ถูกยกเลิก</b><br>เหตุผล: <span id="vr"></span></div>' : '') +
+      '<form id="df" style="margin-top:12px">' +
+      field('ชื่อเรื่อง', '<textarea class="in" name="title" rows="2" maxlength="300"' + ro + '></textarea>') +
+      field('เรียน', '<input class="in" name="to" maxlength="200"' + ro + '>') +
+      field('วันที่', '<input class="in" type="date" name="date"' + (d.canEdit ? '' : ' disabled') + '>') +
+      (d.canEdit ? '<div class="acts" style="margin-top:0"><button class="btn" id="sv">บันทึกการแก้ไข</button></div>' :
+        '<p class="hint">แก้ไขได้เฉพาะเจ้าของเอกสารและเจ้าหน้าที่</p>') +
+      '</form>' +
+      '<div class="sect"><h4>ไฟล์บันทึกข้อความ</h4>' + fileRow(d, 'word') + fileRow(d, 'pdf') + '</div>' +
+      enclSection(d) +
+      '<div class="sect"><details id="hd"><summary>ประวัติเวอร์ชันไฟล์ทั้งหมด</summary><div class="hist" id="hist">กำลังโหลด…</div></details></div>' +
+      (canVoid && d.status === 'active' ? '<div class="sect"><h4>ผู้มีสิทธิ์ยกเลิกเลข</h4><button class="btn danger small" id="vd">ยกเลิกเลขนี้</button></div>' : '');
+
+    $('#no', m.body).textContent = d.doc_no;
+    if (d.status === 'void') $('#vr', m.body).textContent = d.void_reason;
+    var f = $('#df', m.body);
+    f.elements.title.value = d.title; f.to.value = d.to; f.date.value = d.date;
+
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      var b = $('#sv', m.body); b.disabled = true; b.textContent = 'กำลังบันทึก…';
+      call('api_updateDoc', key, { title: f.elements.title.value, to: f.to.value, date: f.date.value })
+        .then(function (nd) { upsert(nd); renderList(); toast('บันทึกการแก้ไขแล้ว'); paint(); })
+        .catch(function (err) { toast(msg(err), true); b.disabled = false; b.textContent = 'บันทึกการแก้ไข'; });
+    };
+
+    $$('.frow', m.body).forEach(function (row) {
+      if (row.classList.contains('en')) return;
+      var kind = row.getAttribute('data-kind');
+      var input = $('input[type=file]', row);
+      row.onclick = function (e) {
+        var b = e.target.closest('[data-act]');
+        if (!b) return;
+        var act = b.getAttribute('data-act');
+        if (act === 'dl') return download(b.getAttribute('data-id'));
+        if (act === 'up') return input.click();
+        if (act === 'rm') {
+          confirmBox('ลบไฟล์ ' + KIND_LABEL[kind], 'ไฟล์เวอร์ชันปัจจุบันจะถูกถอดออกจากรายการ (ยังเก็บไว้ในประวัติ) ต้องการลบหรือไม่', 'ลบไฟล์').then(function (ok) {
+            if (!ok) return;
+            call('api_removeFile', key, kind).then(function (nd) { upsert(nd); renderList(); toast('ลบไฟล์แล้ว'); paint(); })
+              .catch(function (err) { toast(msg(err), true); });
+          });
+        }
+      };
+      input.onchange = function () {
+        var file = input.files[0];
+        if (!file) return;
+        var bad = checkFile(kind, file);
+        if (bad) { input.value = ''; return toast(bad, true); }
+        $('.fi', row).textContent = 'กำลังอัปโหลด ' + file.name + ' …';
+        $$('button', row).forEach(function (b) { b.disabled = true; });
+        uploadFile(key, kind, file).then(function (nd) { upsert(nd); renderList(); toast('อัปโหลดไฟล์แล้ว'); paint(); })
+          .catch(function (err) { toast(msg(err), true); paint(); });
+      };
+    });
+
+    $$('.frow.en', m.body).forEach(function (row) {
+      var id = row.getAttribute('data-en');
+      var en = d.enclosures.filter(function (x) { return x.encl_id === id; })[0];
+      $('.elabel', row).textContent = en.label;
+      var input = $('input[type=file]', row);
+      row.onclick = function (e) {
+        var b = e.target.closest('[data-act]');
+        if (!b) return;
+        var act = b.getAttribute('data-act');
+        if (act === 'dl') return download(b.getAttribute('data-id'));
+        if (act === 'up') return input.click();
+        if (act === 'ren') {
+          return askText('แก้ชื่อสิ่งที่ส่งมาด้วย ' + en.no, 'ชื่อรายการ', 'บันทึกชื่อ', en.label).then(function (v) {
+            if (!v) return;
+            call('api_updateEnclosure', key, id, v).then(function (nd) { upsert(nd); renderList(); toast('แก้ชื่อแล้ว'); paint(); })
+              .catch(function (err) { toast(msg(err), true); });
+          });
+        }
+        if (act === 'del') {
+          return confirmBox('ลบสิ่งที่ส่งมาด้วย', 'ลบรายการ "' + en.label + '" ไฟล์เดิมยังเก็บไว้ในประวัติ ต้องการลบหรือไม่', 'ลบรายการ').then(function (ok) {
+            if (!ok) return;
+            call('api_removeEnclosure', key, id).then(function (nd) { upsert(nd); renderList(); toast('ลบรายการแล้ว'); paint(); })
+              .catch(function (err) { toast(msg(err), true); });
+          });
+        }
+      };
+      input.onchange = function () {
+        var file = input.files[0];
+        if (!file) return;
+        var bad = checkEncl(file);
+        if (bad) { input.value = ''; return toast(bad, true); }
+        $('.fi', row).textContent = 'กำลังอัปโหลด ' + file.name + ' …';
+        $$('button', row).forEach(function (b) { b.disabled = true; });
+        readB64(file).then(function (b64) { return call('api_replaceEnclosureFile', key, id, file.name, b64); })
+          .then(function (nd) { upsert(nd); renderList(); toast('อัปโหลดไฟล์แล้ว'); paint(); })
+          .catch(function (err) { toast(msg(err), true); paint(); });
+      };
+    });
+    var addEn = $('#addEn', m.body);
+    if (addEn) addEn.onclick = function () { openAddEncl(key, paint); };
+
+    var hd = $('#hd', m.body), loaded = false;
+    hd.ontoggle = function () {
+      if (!hd.open || loaded) return;
+      loaded = true;
+      call('api_fileHistory', key).then(function (rows) {
+        $('#hist', m.body).innerHTML = rows.length ? rows.map(function (r) {
+          var can = r.status !== 'removed' || d.canEdit;
+          return '<div class="row"><div><b>' + (r.encl_label ? 'สิ่งที่ส่งมาด้วย · ' + esc(r.encl_label) : 'บันทึกข้อความ · ' + KIND_LABEL[r.kind]) + ' v' + r.version + '</b> ' +
+            (r.status === 'current' ? '<span class="chip">ปัจจุบัน</span>' : r.status === 'removed' ? '<span class="chip off">ลบแล้ว</span>' : '') +
+            '<br><span class="muted">' + esc(r.filename) + ' · ' + fmtSize(r.size) + '<br>' + esc(r.uploaded_by) + ' · ' + thTime(r.uploaded_at) + '</span></div>' +
+            (can ? '<button class="btn ghost small" data-hdl="' + esc(r.file_id) + '">ดาวน์โหลด</button>' : '') + '</div>';
+        }).join('') : '<span class="muted">ยังไม่เคยอัปโหลดไฟล์</span>';
+        $('#hist', m.body).onclick = function (e) {
+          var b = e.target.closest('[data-hdl]');
+          if (b) download(b.getAttribute('data-hdl'));
+        };
+      }).catch(function (err) { $('#hist', m.body).textContent = msg(err); });
+    };
+
+    var vd = $('#vd', m.body);
+    if (vd) vd.onclick = function () {
+      askText('ยกเลิกเลข ' + d.doc_no, 'เหตุผลที่ยกเลิก', 'ยืนยันยกเลิกเลข').then(function (reason) {
+        if (!reason) return;
+        call('api_voidDoc', key, reason).then(function (nd) { upsert(nd); renderList(); toast('ยกเลิกเลขแล้ว'); paint(); })
+          .catch(function (err) { toast(msg(err), true); });
+      });
+    };
+  }
+  paint();
+}
+
+// ===================================================================
+// ผู้ใช้ (เจ้าหน้าที่)
+// ===================================================================
+function renderUsers() {
+  $('#main').innerHTML = '<div class="bar-row"><div><div class="h"><h2>ผู้ใช้งานระบบ</h2></div><div class="hbar" style="margin-top:0"></div></div>' +
+    '<div style="flex:1"></div><button class="cta" id="addU"><span class="plus">+</span> เพิ่มผู้ใช้</button></div><div class="list" id="ul"><div class="empty-state">กำลังโหลด…</div></div>';
+  $('#addU').onclick = function () { openUser(null); };
+  call('api_listUsers').then(function (list) {
+    S.users = list;
+    drawUsers();
+  }).catch(function (e) { toast(msg(e), true); });
+}
+function drawUsers() {
+  var ul = $('#ul');
+  if (!ul) return;
+  ul.innerHTML = S.users.map(function (u) {
+    return '<article class="card doc" data-id="' + esc(u.user_id) + '"><div class="doc-top"><b>' + esc(u.name) + '</b><span>' +
+      '<span class="chip' + (u.role === 'admin' ? ' staff' : '') + '">' + esc(ROLE_LABEL[u.role] || 'อาจารย์') + '</span> ' +
+      (u.perms || []).map(function (p) { return '<span class="chip">+ ' + esc(PERM_LABEL[p]) + '</span> '; }).join('') +
+      (u.status === 'inactive' ? '<span class="chip off">ปิดใช้งาน</span>' : '') + (u.line ? '<span class="chip">LINE</span>' : '') + (u.valid_until ? '<span class="chip off">ถึง ' + esc(u.valid_until) + '</span>' : '') + '</span></div>' +
+      '<div class="emails">' + (u.emails.length ? u.emails.map(function (e) { return '<span>' + esc(e) + '</span>'; }).join('') : '<span style="color:var(--orange)">ยังไม่มีอีเมล — กด "แก้ไข" เพื่อเพิ่มก่อนจึงจะล็อกอินได้</span>') + '</div>' +
+      '<div class="meta">อุปกรณ์ที่จำไว้ ' + u.devices + ' เครื่อง</div></article>';
+  }).join('');
+  ul.onclick = function (e) {
+    var c = e.target.closest('.doc');
+    if (!c) return;
+    var u = S.users.filter(function (x) { return x.user_id === c.getAttribute('data-id'); })[0];
+    openUser(u);
+  };
+}
+function openUser(u) {
+  var m = modal(u ? 'แก้ไขผู้ใช้' : 'เพิ่มผู้ใช้');
+  m.body.innerHTML =
+    '<form id="uf">' + field('ชื่อ-สกุล *', '<input class="in" name="name" required maxlength="120">') +
+    '<div class="two">' + field('บทบาท', '<select class="in" name="role"><option value="teacher">อาจารย์</option><option value="adjunct">อาจารย์พิเศษ</option><option value="staff">เจ้าหน้าที่</option><option value="head">หัวหน้าภาควิชา</option><option value="admin">ผู้ดูแลระบบ (admin)</option></select>') +
+    field('สถานะ', '<select class="in" name="status"><option value="active">ใช้งาน</option><option value="inactive">ปิดใช้งาน</option></select>') + '</div>' +
+    '<div class="two">' + field('ใช้งานได้ถึงวันที่ (ค.ศ. เว้นว่าง = ไม่จำกัด)', '<input class="in" name="valid_until" type="date">') +
+    '<div class="hint" style="align-self:end">ใช้กับอาจารย์พิเศษ หมดวันแล้วเข้าระบบไม่ได้โดยอัตโนมัติ</div></div>' +
+    field('อีเมล (1 บรรทัดต่อ 1 อีเมล) *', '<textarea class="in" name="emails" rows="3" placeholder="name@gmail.com&#10;name@g.cmru.ac.th"></textarea>') +
+    '<p class="hint">คนเดียวใช้ได้หลายอีเมล ล็อกอินด้วยอีเมลไหนก็เห็นเอกสารชุดเดียวกัน</p>' +
+    '<div class="sect" style="margin-top:6px"><h4>สิทธิ์เสริม</h4><div class="perms">' +
+    ['edit_all', 'void', 'export'].map(function (p) {
+      return '<label class="perm"><input type="checkbox" name="perm" value="' + p + '"> ' + PERM_LABEL[p] + '</label>';
+    }).join('') + '</div><p class="hint" id="permHint"></p></div>' +
+    '<div class="acts" style="margin-top:0"><button type="button" class="btn ghost" id="cn">ยกเลิก</button><button class="btn" id="sv">บันทึก</button></div></form>' +
+    (u ? '<div class="sect"><h4>อุปกรณ์ที่ล็อกอินไว้</h4><div class="hist" id="ses">กำลังโหลด…</div></div>' : '');
+  var f = $('#uf', m.body);
+  f.elements.name.value = u ? u.name : '';
+  f.role.value = u ? u.role : 'teacher';
+  f.status.value = u ? u.status : 'active';
+  f.valid_until.value = u ? (u.valid_until || '') : '';
+  f.emails.value = u ? u.emails.join('\n') : '';
+  var PBOX = $$('input[name=perm]', f);
+  function syncPerms() {
+    var r = f.role.value;
+    PBOX.forEach(function (c) {
+      var fixed = r === 'admin' || (r === 'head' && c.value === 'edit_all');
+      if (fixed) { c.checked = true; c.disabled = true; }
+      else { c.disabled = false; if (c.__fixed) c.checked = false; }
+      c.__fixed = fixed;
+    });
+    $('#permHint', m.body).textContent = r === 'admin' ? 'ผู้ดูแลระบบมีทุกสิทธิ์ และเป็นคนเดียวที่จัดการผู้ใช้ บทบาท อีเมล และอุปกรณ์ได้'
+      : r === 'head' ? 'หัวหน้าภาควิชาแก้ไขทุกฉบับได้เสมอ ติ๊กเพิ่มได้สำหรับยกเลิกเลขและส่งออก CSV'
+      : 'ผู้ใช้ทั่วไปแก้ไขได้เฉพาะเอกสารของตัวเอง ติ๊กเพื่อมอบหมายสิทธิ์เพิ่มให้คนนี้';
+  }
+  PBOX.forEach(function (c) { c.checked = !!(u && (u.perms || []).indexOf(c.value) >= 0); });
+  f.role.onchange = syncPerms; syncPerms();
+  $('#cn', m.body).onclick = m.close;
+  f.onsubmit = function (e) {
+    e.preventDefault();
+    var b = $('#sv', m.body); b.disabled = true; b.textContent = 'กำลังบันทึก…';
+    call('api_saveUser', {
+      user_id: u ? u.user_id : '', name: f.elements.name.value, role: f.role.value, status: f.status.value, valid_until: f.valid_until.value || '',
+      perms: PBOX.filter(function (c) { return c.checked && !c.disabled; }).map(function (c) { return c.value; }),
+      emails: f.emails.value.split(/[\n,;\s]+/).filter(Boolean)
+    }).then(function () {
+      m.close(); toast('บันทึกผู้ใช้แล้ว'); renderUsers();
+    }).catch(function (err) { toast(msg(err), true); b.disabled = false; b.textContent = 'บันทึก'; });
+  };
+  if (u) loadSessions(m, u);
+}
+function loadSessions(m, u) {
+  call('api_listSessions', u.user_id).then(function (rows) {
+    var box = $('#ses', m.body);
+    if (!box) return;
+    box.innerHTML = (rows.length ? rows.map(function (r) {
+      return '<div class="row"><div><b>' + esc(r.device) + '</b>' + (r.current ? ' <span class="chip">เครื่องนี้</span>' : '') +
+        '<br><span class="muted">ใช้ล่าสุด ' + thTime(r.last_used) + '</span></div>' +
+        '<button class="btn danger small" data-sid="' + esc(r.sid) + '">เพิกถอน</button></div>';
+    }).join('') : '<span class="muted">ไม่มีอุปกรณ์ที่ล็อกอินอยู่</span>') +
+      (rows.length > 1 ? '<div class="acts"><button class="btn danger small" data-sid="*">เพิกถอนทุกเครื่อง</button></div>' : '');
+    box.onclick = function (e) {
+      var b = e.target.closest('[data-sid]');
+      if (!b) return;
+      var sid = b.getAttribute('data-sid');
+      call('api_revokeSessions', u.user_id, sid === '*' ? null : sid).then(function () {
+        toast('เพิกถอนแล้ว'); loadSessions(m, u);
+      }).catch(function (err) { toast(msg(err), true); });
+    };
+  }).catch(function (err) { var box = $('#ses', m.body); if (box) box.textContent = msg(err); });
+}
+
+// ===================================================================
+// รายงาน (เจ้าหน้าที่)
+// ===================================================================
+function renderReport() {
+  var years = S.years.length ? S.years : [S.cfg.year_be];
+  var total = S.docs.length;
+  var voided = S.docs.filter(function (d) { return d.status === 'void'; }).length;
+  var withWord = S.docs.filter(function (d) { return d.files.word; }).length;
+  var withPdf = S.docs.filter(function (d) { return d.files.pdf; }).length;
+  $('#main').innerHTML =
+    '<div class="bar-row"><div><div class="h"><h2>รายงานทะเบียนหนังสือ</h2></div><div class="hbar" style="margin-top:0"></div></div><div style="flex:1"></div>' +
+    '<select class="in" id="yr" style="width:auto" aria-label="ปี พ.ศ.">' +
+    years.map(function (y) { return '<option value="' + y + '"' + (y === S.year ? ' selected' : '') + '>พ.ศ. ' + y + '</option>'; }).join('') + '</select></div>' +
+    '<div class="stats">' +
+    '<div class="stat"><b>' + total + '</b><span>เลขที่ทั้งหมด</span></div>' +
+    '<div class="stat"><b>' + (total - voided) + '</b><span>ใช้งานอยู่</span></div>' +
+    '<div class="stat"><b>' + voided + '</b><span>ยกเลิก</span></div>' +
+    '<div class="stat"><b>' + withWord + '</b><span>มีไฟล์ Word</span></div>' +
+    '<div class="stat"><b>' + withPdf + '</b><span>มีไฟล์ PDF</span></div></div>' +
+    '<button class="btn" id="csv">ดาวน์โหลดทะเบียน (CSV)</button>' +
+    '<p class="hint" style="margin-top:10px">ไฟล์ CSV เปิดด้วย Excel หรือ Google Sheets ได้ มีทุกรายการของปีที่เลือก รวมรายการที่ยกเลิก</p>';
+  $('#yr').onchange = function () { loadDocs(+this.value); };
+  $('#csv').onclick = function () {
+    var b = this; b.disabled = true;
+    call('api_exportCsv', S.year).then(function (r) {
+      var url = URL.createObjectURL(new Blob([r.text], { type: 'text/csv;charset=utf-8' }));
+      var a = document.createElement('a');
+      a.href = url; a.download = r.name;
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 5000);
+      b.disabled = false;
+    }).catch(function (e) { toast(msg(e), true); b.disabled = false; });
+  };
+}
+
+// ===================================================================
+// บัญชีของฉัน (เพิ่ม/ลบอีเมลล็อกอินเอง)
+// ===================================================================
+function openAccount() {
+  var m = modal('บัญชีของฉัน');
+  function draw(a) {
+    m.body.innerHTML = '<div class="sect"><h4>อีเมลสำหรับเข้าสู่ระบบ</h4><div class="hist" id="el"></div>' +
+      '<p class="hint" id="eh"></p></div><div id="addBox"></div>' +
+      '<div class="sect"><h4>LINE</h4><div class="muted" id="ln"></div></div>';
+    var el = $('#el', m.body);
+    a.emails.forEach(function (x) {
+      var row = document.createElement('div'); row.className = 'row';
+      var d = document.createElement('div'); d.innerHTML = '<b></b><br><span class="muted"></span>';
+      $('b', d).textContent = x.email;
+      $('.muted', d).textContent = x.by === 'self' ? 'เพิ่มเอง' : 'เพิ่มโดยแอดมิน';
+      row.appendChild(d);
+      if (a.emails.length > 1) {
+        var b = document.createElement('button'); b.className = 'btn danger small'; b.type = 'button'; b.textContent = 'ลบ';
+        b.onclick = function () {
+          confirmBox('ลบอีเมล', 'ลบ ' + x.email + ' ออกจากบัญชี?', 'ลบ').then(function (ok) {
+            if (!ok) return;
+            call('api_removeEmail', x.email).then(draw).catch(function (e) { toast(msg(e), true); });
+          });
+        };
+        row.appendChild(b);
+      }
+      el.appendChild(row);
+    });
+    $('#eh', m.body).textContent = 'เพิ่มได้สูงสุด ' + a.max_emails + ' อีเมล (ตอนนี้ ' + a.emails.length + ') อีเมลที่ถูกใช้โดยคนอื่นแล้วเพิ่มไม่ได้';
+    $('#ln', m.body).textContent = a.line ? 'เชื่อมแล้ว: ' + (a.line.name || '') : 'ยังไม่ได้เชื่อม LINE';
+    var box = $('#addBox', m.body);
+    if (a.emails.length >= a.max_emails) return;
+    box.innerHTML = '<button class="btn ghost" id="addB" type="button">+ เพิ่มอีเมล</button>';
+    $('#addB', box).onclick = function () { addStep1(box, a); };
+  }
+  function addStep1(box, a) {
+    box.innerHTML = field('อีเมลใหม่', '<input class="in" id="ne" type="email" autocomplete="email" maxlength="120">') +
+      '<div class="acts"><button class="btn ghost" id="x1" type="button">ยกเลิก</button><button class="btn" id="s1" type="button">ส่งรหัสยืนยัน</button></div>';
+    $('#x1', box).onclick = function () { draw(a); };
+    $('#s1', box).onclick = function () {
+      var em = $('#ne', box).value.trim(), b = $('#s1', box);
+      if (!em) { $('#ne', box).focus(); return; }
+      b.disabled = true;
+      call('api_addEmailRequest', em).then(function () { addStep2(box, a, em); })
+        .catch(function (e) { toast(msg(e), true); b.disabled = false; });
+    };
+  }
+  function addStep2(box, a, em) {
+    box.innerHTML = '<p class="hint" id="sent"></p>' + field('รหัส 6 หลัก', '<input class="in" id="oc" inputmode="numeric" maxlength="6" autocomplete="one-time-code">') +
+      '<div class="acts"><button class="btn ghost" id="x2" type="button">ยกเลิก</button><button class="btn" id="s2" type="button">ยืนยัน</button></div>';
+    $('#sent', box).textContent = 'ส่งรหัสไปที่ ' + em + ' แล้ว';
+    $('#x2', box).onclick = function () { draw(a); };
+    $('#s2', box).onclick = function () {
+      var b = $('#s2', box); b.disabled = true;
+      call('api_addEmailVerify', em, $('#oc', box).value).then(function (r) { toast('เพิ่มอีเมลแล้ว'); draw(r); })
+        .catch(function (e) { toast(msg(e), true); b.disabled = false; });
+    };
+  }
+  m.body.innerHTML = '<div class="empty-state">กำลังโหลด…</div>';
+  call('api_myAccount').then(draw).catch(function (e) { toast(msg(e), true); m.close(); });
+}
+
+// ===================================================================
+// เริ่มทำงาน
+// ===================================================================
+/*TICKET*/
+var BOOT_TICKET = (function () { var m = /[?&]t=([a-f0-9]{64})/.exec(location.search); if (m) { try { history.replaceState(null, '', location.pathname); } catch (e) {} } return m ? m[1] : ''; })();
+/*END_TICKET*/
+(function boot() {
+  if (BOOT_TICKET) {
+    // เข้าจาก LINE: แลกตั๋ว (ใช้ได้ครั้งเดียว) เป็น session แล้วเริ่มใช้งาน
+    $('#app').innerHTML = '<div class="empty-state" style="padding:60px 16px">กำลังเข้าสู่ระบบจาก LINE…</div>';
+    api('api_ticketLogin', BOOT_TICKET, 'LINE ' + deviceName()).then(function (r) {
+      try { ls.setItem(KEY, r.token); } catch (e) {}
+      try { ss.setItem(KEY, r.token); } catch (e) {}
+      S.token = r.token; S.me = r.user; S.cfg = r.config;
+      loadDocs();
+    }).catch(function (e) { renderLogin(); toast(msg(e), true); });
+    return;
+  }
+  var t = ls.getItem(KEY) || ss.getItem(KEY);
+  if (!t) return renderLogin();
+  S.token = t;
+  call('api_me').then(function (r) {
+    S.me = r.user; S.cfg = r.config;
+    loadDocs();
+  }).catch(function (e) {
+    if (!/AUTH_REQUIRED/.test(msg(e))) {
+      S.token = null; renderLogin(); toast(msg(e), true);
+    }
+  });
+})();
+
+})();
+</script>
+</body>
+</html>
