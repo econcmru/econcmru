@@ -142,7 +142,22 @@ function lineRegister(idToken, email) {
     appendRow('LineLinks', { line_user_id: p.sub, line_name: p.name, email: em, user_id: '', status: 'pending',
       requested_at: nowIso(), updated_at: nowIso() });
   }
+  notifyAdmins('มีคำขอเชื่อมบัญชี LINE ใหม่ — สารบรรณออนไลน์',
+    'ชื่อใน LINE: ' + p.name + '\nอีเมลที่ขอ: ' + em +
+    '\n\nเปิดชีต LineLinks แล้วตั้งค่า status เป็น active เพื่ออนุมัติ (ต้องมีอีเมลนี้อยู่ในชีต Users/Emails อยู่ก่อนแล้ว)');
   return { status: 'pending' };
+}
+
+// mail every active admin — used to flag new LINE registration requests so nobody has to
+// keep checking the LineLinks sheet by hand
+function notifyAdmins(subject, body) {
+  var emails = {};
+  allRows('Users').filter(function (u) { return u.role === 'admin' && isUserUsable(u); }).forEach(function (u) {
+    rowsWhere('Emails', { user_id: u.user_id }).forEach(function (e) { emails[e.email] = true; });
+  });
+  var list = Object.keys(emails);
+  if (!list.length) return; // no admin email on file yet — nothing to send
+  try { MailApp.sendEmail(list.join(','), subject, body); } catch (e) { /* don't let a mail failure break registration */ }
 }
 
 function makeTicket(userId) {
