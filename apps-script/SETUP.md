@@ -86,6 +86,8 @@ install steps.
 
 ## 4. Approving a LINE login
 
+Only an admin or a หัวหน้าภาควิชา (head) can open the ผู้ใช้ tab, change roles and approve LINE requests. A head cannot create, edit or demote an admin; only an admin can.
+
 When someone opens the LIFF page and isn't linked yet, they type their
 university email on the register form. Admins get an email, and the request
 appears in the app under **ผู้ใช้ → คำขอเชื่อม LINE**. Press **อนุมัติ**:

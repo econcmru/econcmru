@@ -466,7 +466,7 @@ function render() {
 
 function renderApp() {
   var tabs = [['docs', 'เอกสาร']];
-  if (S.me.isAdmin) tabs.push(['users', 'ผู้ใช้']);
+  if (S.me.canManage) tabs.push(['users', 'ผู้ใช้']);
   if (can('export')) tabs.push(['report', 'รายงาน']);
   if (!tabs.some(function (t) { return t[0] === S.tab; })) S.tab = 'docs';
   $('#app').innerHTML =
@@ -828,7 +828,7 @@ function drawRequests(list) {
       '<div class="two" style="margin-top:10px">' +
       (r.existing_user ? '<div class="hint ex" style="align-self:center"></div>'
         : field('ชื่อผู้ใช้', '<input class="in nm" maxlength="100">') +
-          field('บทบาท', '<select class="in rs"><option value="teacher">อาจารย์</option><option value="adjunct">อาจารย์พิเศษ</option><option value="staff">เจ้าหน้าที่</option><option value="head">หัวหน้าภาควิชา</option><option value="admin">ผู้ดูแลระบบ (admin)</option></select>')) +
+          field('บทบาท', '<select class="in rs"><option value="teacher">อาจารย์</option><option value="adjunct">อาจารย์พิเศษ</option><option value="staff">เจ้าหน้าที่</option><option value="head">หัวหน้าภาควิชา</option>' + (S.me.isAdmin ? '<option value="admin">ผู้ดูแลระบบ (admin)</option>' : '') + '</select>')) +
       '</div><div class="acts" style="margin-top:8px"><button type="button" class="btn danger small rj">ปฏิเสธ</button><button type="button" class="btn small ap">อนุมัติ</button></div>';
     $('.n', c).textContent = r.line_name || '(ไม่มีชื่อ LINE)';
     $('.e', c).textContent = 'อีเมลที่ขอ: ' + r.email;
@@ -864,6 +864,7 @@ function drawUsers() {
     var c = e.target.closest('.doc');
     if (!c) return;
     var u = S.users.filter(function (x) { return x.user_id === c.getAttribute('data-id'); })[0];
+    if (u && u.role === 'admin' && !S.me.isAdmin) return toast('เฉพาะผู้ดูแลระบบแก้ไขผู้ดูแลระบบได้', true);
     openUser(u);
   };
 }
@@ -871,7 +872,7 @@ function openUser(u) {
   var m = modal(u ? 'แก้ไขผู้ใช้' : 'เพิ่มผู้ใช้');
   m.body.innerHTML =
     '<form id="uf">' + field('ชื่อ-สกุล *', '<input class="in" name="name" required maxlength="120">') +
-    '<div class="two">' + field('บทบาท', '<select class="in" name="role"><option value="teacher">อาจารย์</option><option value="adjunct">อาจารย์พิเศษ</option><option value="staff">เจ้าหน้าที่</option><option value="head">หัวหน้าภาควิชา</option><option value="admin">ผู้ดูแลระบบ (admin)</option></select>') +
+    '<div class="two">' + field('บทบาท', '<select class="in" name="role"><option value="teacher">อาจารย์</option><option value="adjunct">อาจารย์พิเศษ</option><option value="staff">เจ้าหน้าที่</option><option value="head">หัวหน้าภาควิชา</option>' + (S.me.isAdmin ? '<option value="admin">ผู้ดูแลระบบ (admin)</option>' : '') + '</select>') +
     field('สถานะ', '<select class="in" name="status"><option value="active">ใช้งาน</option><option value="inactive">ปิดใช้งาน</option></select>') + '</div>' +
     '<div class="two">' + field('ใช้งานได้ถึงวันที่ (ค.ศ. เว้นว่าง = ไม่จำกัด)', '<input class="in" name="valid_until" type="date">') +
     '<div class="hint" style="align-self:end">ใช้กับอาจารย์พิเศษ หมดวันแล้วเข้าระบบไม่ได้โดยอัตโนมัติ</div></div>' +

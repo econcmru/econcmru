@@ -291,12 +291,25 @@ function isUserUsable(user) {
   return true;
 }
 
+// who may manage users and roles: admin and head (หัวหน้าภาควิชา)
+function requireManager(s) {
+  if (s.user.role !== 'admin' && s.user.role !== 'head') throw new Error('เฉพาะผู้ดูแลระบบหรือหัวหน้าภาควิชา');
+}
+function requireAdmin(s) {
+  if (s.user.role !== 'admin') throw new Error('เฉพาะผู้ดูแลระบบเท่านั้นที่กำหนดหรือแก้ไขผู้ดูแลระบบได้');
+}
+// a head can manage everyone except admins (so a head cannot escalate or lock out an admin)
+function guardAdminTarget(s, userId) {
+  if (!userId || s.user.role === 'admin') return;
+  var t = findRow('Users', { user_id: userId });
+  if (t && t.role === 'admin') requireAdmin(s);
+}
 function userView(user) {
   var perms = String(user.perms || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
   var emails = rowsWhere('Emails', { user_id: user.user_id }).map(function (r) { return r.email; });
   return {
     user_id: user.user_id, name: user.name, display_name: String(user.display_name || ''), role: user.role,
-    isAdmin: user.role === 'admin', perms: perms, emails: emails
+    isAdmin: user.role === 'admin', canManage: user.role === 'admin' || user.role === 'head', perms: perms, emails: emails
   };
 }
 
@@ -520,7 +533,7 @@ function guessMime(filename) {
 // ===================================================================
 API.api_listUsers = function (token) {
   var s = requireSession(token);
-  if (s.user.role !== 'admin') throw new Error('เฉพาะผู้ดูแลระบบ');
+  requireManager(s);
   return allRows('Users').map(function (u) {
     var emails = rowsWhere('Emails', { user_id: u.user_id }).map(function (r) { return r.email; });
     var line = !!findRow('LineLinks', { user_id: u.user_id, status: 'active' });
@@ -535,7 +548,7 @@ API.api_listUsers = function (token) {
 // ---- LINE registration requests: approve / reject from the app (no sheet editing, user_id auto-generated) ----
 API.api_listLineRequests = function (token) {
   var s = requireSession(token);
-  if (s.user.role !== 'admin') throw new Error('เฉพาะผู้ดูแลระบบ');
+  requireManager(s);
   return rowsWhere('LineLinks', { status: 'pending' }).map(function (l) {
     var em = findRow('Emails', { email: String(l.email || '').toLowerCase() });
     var u = em ? findRow('Users', { user_id: em.user_id }) : null;
@@ -545,7 +558,7 @@ API.api_listLineRequests = function (token) {
 };
 API.api_approveLine = function (token, lineUserId, data) {
   var s = requireSession(token);
-  if (s.user.role !== 'admin') throw new Error('เฉพาะผู้ดูแลระบบ');
+  requireManager(s);
   var link = findRow('LineLinks', { line_user_id: lineUserId });
   if (!link) throw new Error('ไม่พบคำขอนี้');
   var email = String(link.email || '').toLowerCase();
@@ -556,6 +569,7 @@ API.api_approveLine = function (token, lineUserId, data) {
   } else {
     var role = String((data && data.role) || 'teacher');
     if (['teacher', 'adjunct', 'staff', 'head', 'admin'].indexOf(role) < 0) role = 'teacher';
+    if (role === 'admin') requireAdmin(s);
     var name = String((data && data.name) || '').trim() || link.line_name || email;
     userId = Utilities.getUuid(); // auto-generated user id
     appendRow('Users', { user_id: userId, name: name, role: role, status: 'active', valid_until: '', perms: '', created_at: nowTh() });
@@ -566,15 +580,17 @@ API.api_approveLine = function (token, lineUserId, data) {
 };
 API.api_rejectLine = function (token, lineUserId) {
   var s = requireSession(token);
-  if (s.user.role !== 'admin') throw new Error('เฉพาะผู้ดูแลระบบ');
+  requireManager(s);
   if (!findRow('LineLinks', { line_user_id: lineUserId })) throw new Error('ไม่พบคำขอนี้');
   updateRow('LineLinks', { line_user_id: lineUserId }, { status: 'rejected', updated_at: nowTh() });
   return { ok: true };
 };
 API.api_saveUser = function (token, data) {
   var s = requireSession(token);
-  if (s.user.role !== 'admin') throw new Error('เฉพาะผู้ดูแลระบบ');
+  requireManager(s);
   var userId = (data && data.user_id) || '';
+  guardAdminTarget(s, userId);
+  if (data && data.role === 'admin') requireAdmin(s); // only an admin can make someone an admin
   var emails = ((data && data.emails) || []).map(function (e) { return String(e).trim().toLowerCase(); }).filter(Boolean);
   for (var i = 0; i < emails.length; i++) {
     var owner = findRow('Emails', { email: emails[i] });
@@ -599,13 +615,15 @@ API.api_saveUser = function (token, data) {
 
 API.api_listSessions = function (token, userId) {
   var s = requireSession(token);
-  if (s.user.role !== 'admin') throw new Error('เฉพาะผู้ดูแลระบบ');
+  requireManager(s);
+  guardAdminTarget(s, userId);
   return rowsWhere('Sessions', { user_id: userId, revoked: 'no' }).filter(function (r) { return !isExpired(r.expires_at); })
     .map(function (r) { return { sid: r.sid, device: r.device, current: r.sid === s.sid, last_used: r.last_used }; });
 };
 API.api_revokeSessions = function (token, userId, sid) {
   var s = requireSession(token);
-  if (s.user.role !== 'admin') throw new Error('เฉพาะผู้ดูแลระบบ');
+  requireManager(s);
+  guardAdminTarget(s, userId);
   rowsWhere('Sessions', { user_id: userId }).forEach(function (r) {
     if (!sid || r.sid === sid) updateRow('Sessions', { sid: r.sid }, { revoked: 'yes' });
   });
