@@ -61,9 +61,7 @@ when showing who saved a document).
 next number is always the highest number still in the `Docs` sheet for that
 year + 1, so if you delete the latest document(s) from the sheet, that number
 is reused. Deleting one from the middle leaves a gap (the next document still
-takes highest + 1). To start after an existing paper register, add a row to
-`Docs` is not needed: just create documents until you reach the number, or
-tell the developer to add a start-offset setting.
+takes highest + 1).
 
 ## 3. Deploy as a Web App
 
