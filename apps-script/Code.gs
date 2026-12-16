@@ -120,7 +120,8 @@ function lineEnter(idToken) {
   if (!userId) {
     // admin flipped LineLinks.status to "active" by hand — resolve the user from the email
     var em = findRow('Emails', { email: String(link.email || '').toLowerCase() });
-    if (!em) return { status: 'disabled' }; // approved but no matching Users/Emails row yet — ask admin to check
+    // marked active by hand but this email has no user yet: treat as waiting, so the admin finishes it with อนุมัติ in the app
+    if (!em) return { status: 'pending', email: link.email };
     userId = em.user_id;
     updateRow('LineLinks', { line_user_id: p.sub }, { user_id: userId, updated_at: nowTh() });
   }
@@ -548,7 +549,12 @@ API.api_listUsers = function (token) {
 API.api_listLineRequests = function (token) {
   var s = requireSession(token);
   requireManager(s);
-  return rowsWhere('LineLinks', { status: 'pending' }).map(function (l) {
+  return allRows('LineLinks').filter(function (l) {
+    var st = String(l.status || '').trim().toLowerCase();
+    if (st === 'pending') return true;
+    // set to active by hand without a user: still needs อนุมัติ here to create/link the user
+    return st === 'active' && !l.user_id && !findRow('Emails', { email: String(l.email || '').toLowerCase() });
+  }).map(function (l) {
     var em = findRow('Emails', { email: String(l.email || '').toLowerCase() });
     var u = em ? findRow('Users', { user_id: em.user_id }) : null;
     return { line_user_id: l.line_user_id, line_name: l.line_name, email: l.email, requested_at: l.requested_at,
