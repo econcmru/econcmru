@@ -57,11 +57,11 @@ when showing who saved a document).
 
 **Document numbers** are `อว 0612.05.07/` + a running number
 (`อว 0612.05.07/1`, `/2`, …), set by `DOC_NO_PREFIX` near the top of
-`Code.gs`. The running number restarts at 1 for each Buddhist year. The
-next number is always the highest number still in the `Docs` sheet for that
-year + 1, so if you delete the latest document(s) from the sheet, that number
-is reused. Deleting one from the middle leaves a gap (the next document still
-takes highest + 1).
+`Code.gs`. The running number restarts at 1 for each Buddhist year. A new
+document takes the lowest number that no active document holds, so a number
+freed by deleting a row, or by cancelling (void) a document, is reused. A
+cancelled document stays in the list for the record, relabelled
+`<number> (ยกเลิก)`, once its number has been taken by a new document.
 
 ## 3. Deploy as a Web App
 
