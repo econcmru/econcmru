@@ -18,6 +18,7 @@
 // into Script Properties for you, so there is no separate manual step.
 // ===================================================================
 var LINE_LOGIN_CHANNEL_ID = '2013226435';
+var LIFF_URL = 'https://liff.line.me/2013226435-LtbWKnGe'; // link put in the approval email (your LIFF ID)
 var FILES_FOLDER_ID = '1_4ZrIeiRtwAHeNseimPbH7-MJEENzsa9';
 // Leave this blank if this script was created from inside the Sheet itself
 // (Extensions → Apps Script) — it's bound automatically and doesn't need this.
@@ -150,6 +151,17 @@ function lineRegister(idToken, email) {
     'ชื่อใน LINE: ' + p.name + '\nอีเมลที่ขอ: ' + em +
     '\n\nเข้าแอป แท็บ ผู้ใช้ > คำขอเชื่อม LINE แล้วกดอนุมัติ');
   return { status: 'pending' };
+}
+
+// tell the person who asked (at the university email they typed) how their request ended
+function notifyRequester(email, approved) {
+  if (!email) return;
+  var subject = approved ? 'อนุมัติแล้ว — เข้าใช้สารบรรณออนไลน์ผ่าน LINE ได้เลย' : 'คำขอเชื่อม LINE ไม่ได้รับอนุมัติ — สารบรรณออนไลน์';
+  var body = approved
+    ? 'คำขอเชื่อมบัญชี LINE กับสารบรรณออนไลน์ของคุณได้รับการอนุมัติแล้ว\n\nเปิดจากเมนูสารบรรณใน LINE อีกครั้ง หรือเปิดลิงก์นี้ในแอป LINE:\n' + LIFF_URL +
+      '\n\n(หากหน้าจอยังค้างที่ "รอผู้ดูแลอนุมัติ" ให้ปิดหน้านั้นแล้วเปิดใหม่)'
+    : 'คำขอเชื่อมบัญชี LINE กับสารบรรณออนไลน์ของคุณไม่ได้รับอนุมัติ\nกรุณาติดต่อเจ้าหน้าที่ภาควิชา';
+  try { MailApp.sendEmail(email, subject, body); } catch (e) { /* a mail failure must never undo the approval */ }
 }
 
 // mail every active admin — used to flag new LINE registration requests so nobody has to
@@ -581,13 +593,16 @@ API.api_approveLine = function (token, lineUserId, data) {
     appendRow('Emails', { email: email, user_id: userId, by: 'admin', added_at: nowTh() });
   }
   updateRow('LineLinks', { line_user_id: lineUserId }, { user_id: userId, status: 'active', updated_at: nowTh() });
+  notifyRequester(email, true);
   return { ok: true };
 };
 API.api_rejectLine = function (token, lineUserId) {
   var s = requireSession(token);
   requireManager(s);
   if (!findRow('LineLinks', { line_user_id: lineUserId })) throw new Error('ไม่พบคำขอนี้');
+  var rj = findRow('LineLinks', { line_user_id: lineUserId });
   updateRow('LineLinks', { line_user_id: lineUserId }, { status: 'rejected', updated_at: nowTh() });
+  notifyRequester(String((rj && rj.email) || '').toLowerCase(), false);
   return { ok: true };
 };
 API.api_saveUser = function (token, data) {

@@ -86,7 +86,7 @@ function enter(idToken, again) {
       show('✅', 'สวัสดี ' + (r.name || ''), ['กำลังเข้าสู่ระบบสารบรรณ…']);
       location.replace('app.html?v=' + APP_BUILD + '&t=' + encodeURIComponent(r.ticket));
     } else if (r.status === 'none') register(idToken);
-    else if (r.status === 'pending') show('⏳', 'รอผู้ดูแลอนุมัติ', ['ส่งคำขอด้วยอีเมล ' + (r.email || '') + ' แล้ว', 'เมื่ออนุมัติแล้วให้กดเมนูสารบรรณอีกครั้ง'], [{ text: 'ตรวจสอบอีกครั้ง', fn: retry }]);
+    else if (r.status === 'pending') show('⏳', 'รอผู้ดูแลอนุมัติ', ['ส่งคำขอด้วยอีเมล ' + (r.email || '') + ' แล้ว', 'เมื่ออนุมัติแล้วจะมีอีเมลแจ้งไปที่อีเมลของคุณ จากนั้นเปิดเมนูสารบรรณใหม่อีกครั้ง'], [{ text: 'ตรวจสอบอีกครั้ง', fn: retry }]);
     else if (r.status === 'rejected') show('🚫', 'บัญชีนี้ยังใช้ไม่ได้', ['คำขอไม่ได้รับอนุมัติ หรือถูกระงับสิทธิ์', 'กรุณาติดต่อเจ้าหน้าที่ภาควิชา']);
     else if (r.status === 'disabled') show('🔧', 'ปิดการใช้งานผ่าน LINE ชั่วคราว', ['กรุณาเข้าผ่านลิงก์เว็บของภาควิชาด้วยอีเมลและรหัส OTP']);
     else throw new Error('ไม่รู้จักสถานะ');
@@ -125,7 +125,7 @@ function register(idToken) {
     var v = local + '@' + C.EMAIL_DOMAIN;
     go.disabled = true; go.textContent = 'กำลังส่ง…';
     post({ action: 'lineRegister', idToken: idToken, email: v }).then(function (r) {
-      if (r.status === 'pending') show('⏳', 'ส่งคำขอแล้ว', ['รอผู้ดูแลอนุมัติ (ใช้เวลาไม่นาน)', 'เมื่ออนุมัติแล้วให้กดเมนูสารบรรณอีกครั้ง']);
+      if (r.status === 'pending') show('⏳', 'ส่งคำขอแล้ว', ['รอผู้ดูแลอนุมัติ (ใช้เวลาไม่นาน)', 'เมื่ออนุมัติแล้วจะมีอีเมลแจ้งไปที่อีเมลของคุณ จากนั้นเปิดเมนูสารบรรณใหม่อีกครั้ง']);
       else if (r.status === 'active') enter(idToken, true);
       else if (r.status === 'rejected') show('🚫', 'บัญชีนี้ยังใช้ไม่ได้', ['กรุณาติดต่อเจ้าหน้าที่ภาควิชา']);
       else show('🔧', 'ปิดการใช้งานผ่าน LINE ชั่วคราว', ['กรุณาเข้าผ่านลิงก์เว็บของภาควิชา']);
