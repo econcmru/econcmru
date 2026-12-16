@@ -523,12 +523,11 @@ API.api_listUsers = function (token) {
   if (s.user.role !== 'admin') throw new Error('เฉพาะผู้ดูแลระบบ');
   return allRows('Users').map(function (u) {
     var emails = rowsWhere('Emails', { user_id: u.user_id }).map(function (r) { return r.email; });
-    var devices = rowsWhere('Sessions', { user_id: u.user_id, revoked: 'no' }).filter(function (r) { return !isExpired(r.expires_at); }).length;
     var line = !!findRow('LineLinks', { user_id: u.user_id, status: 'active' });
     return {
       user_id: u.user_id, name: u.name, role: u.role, status: u.status, valid_until: dateOnly(u.valid_until),
       perms: String(u.perms || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean),
-      emails: emails, devices: devices, line: line
+      emails: emails, display_name: String(u.display_name || ''), line: line
     };
   });
 };

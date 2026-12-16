@@ -820,8 +820,7 @@ function drawUsers() {
       '<span class="chip' + (u.role === 'admin' ? ' staff' : '') + '">' + esc(ROLE_LABEL[u.role] || 'อาจารย์') + '</span> ' +
       (u.perms || []).map(function (p) { return '<span class="chip">+ ' + esc(PERM_LABEL[p]) + '</span> '; }).join('') +
       (u.status === 'inactive' ? '<span class="chip off">ปิดใช้งาน</span>' : '') + (u.line ? '<span class="chip">LINE</span>' : '') + (u.valid_until ? '<span class="chip off">ถึง ' + esc(u.valid_until) + '</span>' : '') + '</span></div>' +
-      '<div class="emails">' + (u.emails.length ? u.emails.map(function (e) { return '<span>' + esc(e) + '</span>'; }).join('') : '<span style="color:var(--orange)">ยังไม่มีอีเมล — กด "แก้ไข" เพื่อเพิ่มก่อนจึงจะล็อกอินได้</span>') + '</div>' +
-      '<div class="meta">อุปกรณ์ที่จำไว้ ' + u.devices + ' เครื่อง</div></article>';
+      '<div class="emails">' + (u.emails.length ? (u.display_name ? '<span>' + esc(u.display_name) + '</span>' : '<span style="color:var(--muted)">ยังไม่ได้ตั้งชื่อทางการ</span>') : '<span style="color:var(--orange)">ยังไม่มีอีเมล — กด "แก้ไข" เพื่อเพิ่มก่อนจึงจะล็อกอินได้</span>') + '</div></article>';
   }).join('');
   ul.onclick = function (e) {
     var c = e.target.closest('.doc');
