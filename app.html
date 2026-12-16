@@ -126,7 +126,7 @@ button.fchip:hover{background:var(--tint)}
 .tile .mini-files{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;margin-top:3px}
 /* รายการ */
 .list.rows{grid-template-columns:1fr;gap:0;background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
-.rhead,.row{display:grid;grid-template-columns:178px minmax(0,1fr) 98px 160px 214px;gap:12px;align-items:center;padding:10px 14px}
+.rhead,.row{display:grid;grid-template-columns:178px minmax(0,1fr) 110px 180px;gap:12px;align-items:center;padding:10px 14px}
 .rhead{background:var(--tint);color:var(--muted);font-size:12.5px;font-weight:600;border-bottom:1px solid var(--line)}
 .row.card{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 14px}
 .row.card:last-child{border-bottom:0}
@@ -142,7 +142,7 @@ button.fchip:hover{background:var(--tint)}
 @media(min-width:861px){.row .el,.row .ek{display:none}}
 @media(max-width:860px){
   .rhead{display:none}
-  .row.card{grid-template-columns:1fr auto;grid-template-areas:"no date" "title title" "own own" "files files";gap:3px 10px;padding:12px 14px}
+  .row.card{grid-template-columns:1fr auto;grid-template-areas:"no date" "title title" "own own";gap:3px 10px;padding:12px 14px}
   .row .c-no{grid-area:no}.row .c-title{grid-area:title}.row .c-date{grid-area:date;text-align:right}
   .row .c-own{grid-area:own;font-size:12.5px}.row .c-files{grid-area:files;justify-content:flex-start;margin-top:4px}
 }
@@ -587,28 +587,25 @@ function renderList() {
   var rows = S.docs.filter(function (d) {
     if (S.mine && d.owner_id !== S.me.user_id) return false;
     if (!q) return true;
-    return [d.doc_no, d.title, d.to, d.owner_name].concat((d.enclosures || []).map(function (e) { return e.label; })).join(' ').toLowerCase().indexOf(q) >= 0;
+    return [d.doc_no, d.title, d.to, d.owner_name].join(' ').toLowerCase().indexOf(q) >= 0;
   });
   $('#count').textContent = 'แสดง ' + rows.length + ' จาก ' + S.docs.length + ' รายการ · พ.ศ. ' + S.year;
   var icons = S.view === 'icon', el = $('#list');
   el.className = 'list ' + (icons ? 'icons' : 'rows');
   if (!rows.length) { el.innerHTML = '<div class="empty-state">ยังไม่มีรายการที่ตรงกับเงื่อนไข</div>'; return; }
-  var head = icons ? '' : '<div class="rhead" aria-hidden="true"><span>เลขที่</span><span>ชื่อเรื่อง / เรียน</span><span>วันที่</span><span>ผู้บันทึก</span><span style="text-align:right">ไฟล์</span></div>';
+  var head = icons ? '' : '<div class="rhead" aria-hidden="true"><span>เลขที่</span><span>ชื่อเรื่อง / เรียน</span><span>วันที่</span><span>ผู้บันทึก</span></div>';
   el.innerHTML = head + rows.map(function (d) {
     var voidCls = d.status === 'void' ? ' void' : '', vchip = d.status === 'void' ? '<span class="chip void">ยกเลิก</span>' : '';
     var no = '<span class="no"><i class="dot"></i>' + esc(d.doc_no) + '</span>';
-    var files = miniChip(d.files.word, 'word') + miniChip(d.files.pdf, 'pdf') + enclChip(d);
     if (icons) {
       return '<article class="card doc tile' + voidCls + '" data-key="' + esc(d.doc_key) + '">' +
         '<div class="ficon">' + FILE_SVG + '</div><div class="tno">' + no + vchip + '</div>' +
-        '<h3>' + esc(d.title) + '</h3><div class="meta">' + thDate(d.date) + ' · ' + esc(d.owner_name) + '</div>' +
-        '<div class="mini-files">' + files + '</div></article>';
+        '<h3>' + esc(d.title) + '</h3><div class="meta">' + thDate(d.date) + ' · ' + esc(d.owner_name) + '</div></article>';
     }
     return '<article class="card doc row' + voidCls + '" data-key="' + esc(d.doc_key) + '">' +
       '<div class="c-no">' + no + vchip + '</div>' +
       '<div class="c-title"><h3>' + esc(d.title) + '</h3><div class="to">เรียน ' + esc(d.to) + '</div></div>' +
-      '<span class="c-date">' + thDate(d.date) + '</span><span class="c-own">' + esc(d.owner_name) + '</span>' +
-      '<div class="c-files">' + files + '</div></article>';
+      '<span class="c-date">' + thDate(d.date) + '</span><span class="c-own">' + esc(d.owner_name) + '</span></article>';
   }).join('');
 }
 
@@ -686,75 +683,19 @@ function openNew() {
     field('ชื่อเรื่อง *', '<textarea class="in" name="title" rows="2" required maxlength="300"></textarea>') +
     field('เรียน *', '<input class="in" name="to" required maxlength="200" placeholder="เช่น คณบดีคณะวิทยาการจัดการ">') +
     field('วันที่', '<input class="in" type="date" name="date" value="' + todayIso() + '">') +
-    '<div class="sect" style="margin-top:4px"><h4>ไฟล์บันทึกข้อความ</h4><div class="two">' +
-    field('Word (ไม่บังคับ)', '<input class="in" type="file" name="word" accept=".doc,.docx">') +
-    field('PDF (ไม่บังคับ)', '<input class="in" type="file" name="pdf" accept=".pdf">') + '</div></div>' +
-    '<div class="sect" style="margin-top:4px"><h4>สิ่งที่ส่งมาด้วย (ถ้ามี)</h4><div id="el"></div>' +
-    '<button type="button" class="btn ghost small" id="addE">+ เพิ่มสิ่งที่ส่งมาด้วย</button>' +
-    '<p class="hint" style="margin-top:8px">ใส่ชื่อรายการ และแนบไฟล์ Word/PDF ได้ ไม่แนบไฟล์ก็ได้ เช่น "แบบฟอร์ม 1 ชุด"</p></div>' +
-    '<p class="hint">ระบบออกเลขให้ทันทีที่กดบันทึก แนบหรือเปลี่ยนไฟล์ภายหลังได้ (ไฟล์ละไม่เกิน ' + S.cfg.max_mb + ' MB)</p>' +
+    '<p class="hint">ระบบออกเลขให้ทันทีที่กดบันทึก</p>' +
     '<div class="acts"><button type="button" class="btn ghost" id="cancel">ยกเลิก</button><button class="btn" id="save">บันทึกและรับเลขที่</button></div></form>';
   var f = $('#f', m.body);
   $('#cancel', m.body).onclick = m.close;
   setTimeout(function () { f.elements.title.focus(); }, 60);
-  var maxE = S.cfg.max_encl || 5;
-  function renum() { $$('.erow', m.body).forEach(function (r, i) { $('.en-no', r).textContent = (i + 1) + '.'; }); }
-  function addRow() {
-    var box = $('#el', m.body);
-    if (box.children.length >= maxE) return toast('เพิ่มได้ไม่เกิน ' + maxE + ' รายการ', true);
-    var r = document.createElement('div');
-    r.className = 'erow';
-    r.innerHTML = '<span class="en-no"></span><div class="en-in"><input class="in el" maxlength="200" placeholder="ชื่อสิ่งที่ส่งมาด้วย เช่น แบบเสนอโครงการ">' +
-      '<input class="in ef" type="file" accept=".doc,.docx,.pdf"></div><button type="button" class="rm" aria-label="ลบรายการนี้">×</button>';
-    box.appendChild(r);
-    $('.rm', r).onclick = function () { r.remove(); renum(); };
-    renum();
-    $('.el', r).focus();
-  }
-  $('#addE', m.body).onclick = addRow;
   f.onsubmit = function (e) {
     e.preventDefault();
-    var files = { word: f.word.files[0], pdf: f.pdf.files[0] };
-    var bad = '';
-    ['word', 'pdf'].forEach(function (k) { if (!bad && files[k]) bad = checkFile(k, files[k]); });
-    var encl = [];
-    $$('.erow', m.body).forEach(function (r) {
-      var label = $('.el', r).value.trim(), file = $('.ef', r).files[0];
-      if (!label && !file) return;
-      if (file && !bad) bad = checkEncl(file);
-      if (!label && file) label = file.name.replace(/\.[^.]+$/, '');
-      encl.push({ label: label, file: file });
-    });
-    if (bad) return toast(bad, true);
     var btn = $('#save', m.body);
     btn.disabled = true; btn.textContent = 'กำลังออกเลข…';
     var data = { title: f.elements.title.value, to: f.to.value, date: f.date.value };
     var created, results = [];
     call('api_createDoc', data).then(function (doc) {
       created = doc; upsert(doc);
-      var chain = Promise.resolve();
-      ['word', 'pdf'].forEach(function (k) {
-        if (!files[k]) return;
-        chain = chain.then(function () {
-          btn.textContent = 'กำลังอัปโหลด ' + KIND_LABEL[k] + '…';
-          return uploadFile(created.doc_key, k, files[k]).then(function (d) {
-            created = d; upsert(d); results.push('✓ ' + KIND_LABEL[k] + ': ' + files[k].name);
-          }).catch(function (err) {
-            results.push('✗ ' + KIND_LABEL[k] + ': ' + msg(err) + ' (แนบใหม่ได้ที่หน้ารายละเอียด)');
-          });
-        });
-      });
-      encl.forEach(function (en, i) {
-        chain = chain.then(function () {
-          btn.textContent = 'กำลังแนบสิ่งที่ส่งมาด้วย ' + (i + 1) + '…';
-          return addEncl(created.doc_key, en.label, en.file).then(function (d) {
-            created = d; upsert(d); results.push('✓ สิ่งที่ส่งมาด้วย ' + (i + 1) + ': ' + en.label);
-          }).catch(function (err) {
-            results.push('✗ สิ่งที่ส่งมาด้วย ' + (i + 1) + ': ' + msg(err) + ' (เพิ่มใหม่ได้ที่หน้ารายละเอียด)');
-          });
-        });
-      });
-      return chain;
     }).then(function () {
       showDone(m, created, results);
       renderList();
@@ -827,9 +768,6 @@ function openDoc(key) {
       (d.canEdit ? '<div class="acts" style="margin-top:0"><button class="btn" id="sv">บันทึกการแก้ไข</button></div>' :
         '<p class="hint">แก้ไขได้เฉพาะเจ้าของเอกสารและเจ้าหน้าที่</p>') +
       '</form>' +
-      '<div class="sect"><h4>ไฟล์บันทึกข้อความ</h4>' + fileRow(d, 'word') + fileRow(d, 'pdf') + '</div>' +
-      enclSection(d) +
-      '<div class="sect"><details id="hd"><summary>ประวัติเวอร์ชันไฟล์ทั้งหมด</summary><div class="hist" id="hist">กำลังโหลด…</div></details></div>' +
       (canVoid && d.status === 'active' ? '<div class="sect"><h4>ผู้มีสิทธิ์ยกเลิกเลข</h4><button class="btn danger small" id="vd">ยกเลิกเลขนี้</button></div>' : '');
 
     $('#no', m.body).textContent = d.doc_no;
@@ -847,96 +785,6 @@ function openDoc(key) {
       call('api_updateDoc', key, { title: f.elements.title.value, to: f.to.value, date: f.date.value })
         .then(function (nd) { upsert(nd); renderList(); toast('บันทึกการแก้ไขแล้ว'); paint(); })
         .catch(function (err) { toast(msg(err), true); b.disabled = false; b.textContent = 'บันทึกการแก้ไข'; });
-    };
-
-    $$('.frow', m.body).forEach(function (row) {
-      if (row.classList.contains('en')) return;
-      var kind = row.getAttribute('data-kind');
-      var input = $('input[type=file]', row);
-      row.onclick = function (e) {
-        var b = e.target.closest('[data-act]');
-        if (!b) return;
-        var act = b.getAttribute('data-act');
-        if (act === 'dl') return download(b.getAttribute('data-id'));
-        if (act === 'up') return input.click();
-        if (act === 'rm') {
-          confirmBox('ลบไฟล์ ' + KIND_LABEL[kind], 'ไฟล์เวอร์ชันปัจจุบันจะถูกถอดออกจากรายการ (ยังเก็บไว้ในประวัติ) ต้องการลบหรือไม่', 'ลบไฟล์').then(function (ok) {
-            if (!ok) return;
-            call('api_removeFile', key, kind).then(function (nd) { upsert(nd); renderList(); toast('ลบไฟล์แล้ว'); paint(); })
-              .catch(function (err) { toast(msg(err), true); });
-          });
-        }
-      };
-      input.onchange = function () {
-        var file = input.files[0];
-        if (!file) return;
-        var bad = checkFile(kind, file);
-        if (bad) { input.value = ''; return toast(bad, true); }
-        $('.fi', row).textContent = 'กำลังอัปโหลด ' + file.name + ' …';
-        $$('button', row).forEach(function (b) { b.disabled = true; });
-        uploadFile(key, kind, file).then(function (nd) { upsert(nd); renderList(); toast('อัปโหลดไฟล์แล้ว'); paint(); })
-          .catch(function (err) { toast(msg(err), true); paint(); });
-      };
-    });
-
-    $$('.frow.en', m.body).forEach(function (row) {
-      var id = row.getAttribute('data-en');
-      var en = d.enclosures.filter(function (x) { return x.encl_id === id; })[0];
-      $('.elabel', row).textContent = en.label;
-      var input = $('input[type=file]', row);
-      row.onclick = function (e) {
-        var b = e.target.closest('[data-act]');
-        if (!b) return;
-        var act = b.getAttribute('data-act');
-        if (act === 'dl') return download(b.getAttribute('data-id'));
-        if (act === 'up') return input.click();
-        if (act === 'ren') {
-          return askText('แก้ชื่อสิ่งที่ส่งมาด้วย ' + en.no, 'ชื่อรายการ', 'บันทึกชื่อ', en.label).then(function (v) {
-            if (!v) return;
-            call('api_updateEnclosure', key, id, v).then(function (nd) { upsert(nd); renderList(); toast('แก้ชื่อแล้ว'); paint(); })
-              .catch(function (err) { toast(msg(err), true); });
-          });
-        }
-        if (act === 'del') {
-          return confirmBox('ลบสิ่งที่ส่งมาด้วย', 'ลบรายการ "' + en.label + '" ไฟล์เดิมยังเก็บไว้ในประวัติ ต้องการลบหรือไม่', 'ลบรายการ').then(function (ok) {
-            if (!ok) return;
-            call('api_removeEnclosure', key, id).then(function (nd) { upsert(nd); renderList(); toast('ลบรายการแล้ว'); paint(); })
-              .catch(function (err) { toast(msg(err), true); });
-          });
-        }
-      };
-      input.onchange = function () {
-        var file = input.files[0];
-        if (!file) return;
-        var bad = checkEncl(file);
-        if (bad) { input.value = ''; return toast(bad, true); }
-        $('.fi', row).textContent = 'กำลังอัปโหลด ' + file.name + ' …';
-        $$('button', row).forEach(function (b) { b.disabled = true; });
-        readB64(file).then(function (b64) { return call('api_replaceEnclosureFile', key, id, file.name, b64); })
-          .then(function (nd) { upsert(nd); renderList(); toast('อัปโหลดไฟล์แล้ว'); paint(); })
-          .catch(function (err) { toast(msg(err), true); paint(); });
-      };
-    });
-    var addEn = $('#addEn', m.body);
-    if (addEn) addEn.onclick = function () { openAddEncl(key, paint); };
-
-    var hd = $('#hd', m.body), loaded = false;
-    hd.ontoggle = function () {
-      if (!hd.open || loaded) return;
-      loaded = true;
-      call('api_fileHistory', key).then(function (rows) {
-        $('#hist', m.body).innerHTML = rows.length ? rows.map(function (r) {
-          var can = r.status !== 'removed' || d.canEdit;
-          return '<div class="row"><div><b>' + (r.encl_label ? 'สิ่งที่ส่งมาด้วย · ' + esc(r.encl_label) : 'บันทึกข้อความ · ' + KIND_LABEL[r.kind]) + ' v' + r.version + '</b> ' +
-            (r.status === 'current' ? '<span class="chip">ปัจจุบัน</span>' : r.status === 'removed' ? '<span class="chip off">ลบแล้ว</span>' : '') +
-            '<br><span class="muted">' + esc(r.filename) + ' · ' + fmtSize(r.size) + '<br>' + esc(r.uploaded_by) + ' · ' + thTime(r.uploaded_at) + '</span></div>' +
-            (can ? '<button class="btn ghost small" data-hdl="' + esc(r.file_id) + '">ดาวน์โหลด</button>' : '') + '</div>';
-        }).join('') : '<span class="muted">ยังไม่เคยอัปโหลดไฟล์</span>';
-        $('#hist', m.body).onclick = function (e) {
-          var b = e.target.closest('[data-hdl]');
-          if (b) download(b.getAttribute('data-hdl'));
-        };
-      }).catch(function (err) { $('#hist', m.body).textContent = msg(err); });
     };
 
     var vd = $('#vd', m.body);
