@@ -11,9 +11,9 @@
 - `config.js` — ค่า `LIFF_ID`, `API_URL`, `EMAIL_DOMAIN` (ไม่ใช่ความลับ)
 
 ## ขั้นตอนติดตั้ง
-1. **GitHub Pages**: Settings → Pages → Deploy from a branch → `main` / root จะได้ `https://econcmru.github.io/edoc/`
+1. **GitHub Pages**: Settings → Pages → Deploy from a branch → `main` / root จะได้ `https://econcmru.github.io/econcmru/`
 2. **LINE Developers**: สร้าง LINE Login channel ภายใต้ Provider เดียวกับ OA `@econcmru` แล้วเพิ่ม LIFF
-   - Endpoint URL = `https://econcmru.github.io/edoc/`
+   - Endpoint URL = `https://econcmru.github.io/econcmru/`
    - Size = Full, Scopes = `openid` และ `profile`
    - ตั้ง channel เป็น Published
 3. **แก้ `config.js`**: ใส่ LIFF ID และลิงก์ Web app `/exec` (ลิงก์เต็มของ Deployment)
