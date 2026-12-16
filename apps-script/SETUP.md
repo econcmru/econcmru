@@ -86,14 +86,15 @@ install steps.
 
 ## 4. Approving a LINE login
 
-Per the main README: when someone opens the LIFF page and isn't linked
-yet, they land on the "register" form, type their university email, and a
-row appears in the **`LineLinks`** sheet with `status = pending`. To
-approve them, edit that row's `status` cell to `active` by hand — the
-backend then matches them to a `Users`/`Emails` row by that email address.
-**That `Users` row (with the matching email) must already exist** — add
-the person first from the app's "ผู้ใช้" (Users) tab, or directly in the
-`Users`/`Emails` sheets, *then* approve the `LineLinks` row.
+When someone opens the LIFF page and isn't linked yet, they type their
+university email on the register form. Admins get an email, and the request
+appears in the app under **ผู้ใช้ → คำขอเชื่อม LINE**. Press **อนุมัติ**:
+
+- If the email is **new**, pick a name and a role from the dropdown. The user
+  record (with an auto-generated user ID) and the email are created for you.
+- If the email **already belongs to a user**, LINE is simply linked to that user.
+
+**ปฏิเสธ** turns the request down. Nothing needs to be edited in the sheets.
 
 ## Assumptions and gaps (read this)
 
@@ -103,10 +104,6 @@ were inferred from the UI rather than confirmed. Known soft spots:
 - **Who can edit a document** — assumed: the document's owner, anyone with
   the `edit_all` permission, `admin`, or `head` role. The real rules might
   be stricter or looser.
-- **LINE approval flow** — assumed admin approves by hand-editing the
-  `LineLinks` sheet (this matches the original README's own wording), with
-  no in-app "approve" button. If the real system had an approval UI, this
-  reconstruction doesn't have it.
 - **Session lifetime** — set to 180 days flat for both "remember this
   device" and not, since the frontend's localStorage-vs-sessionStorage
   choice is a client-side detail the backend can't see. A tighter policy

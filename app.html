@@ -805,12 +805,50 @@ function openDoc(key) {
 // ===================================================================
 function renderUsers() {
   $('#main').innerHTML = '<div class="bar-row"><div><div class="h"><h2>ผู้ใช้งานระบบ</h2></div><div class="hbar" style="margin-top:0"></div></div>' +
-    '<div style="flex:1"></div><button class="cta" id="addU"><span class="plus">+</span> เพิ่มผู้ใช้</button></div><div class="list" id="ul"><div class="empty-state">กำลังโหลด…</div></div>';
+    '<div style="flex:1"></div><button class="cta" id="addU"><span class="plus">+</span> เพิ่มผู้ใช้</button></div><div id="req"></div><div class="list" id="ul"><div class="empty-state">กำลังโหลด…</div></div>';
   $('#addU').onclick = function () { openUser(null); };
   call('api_listUsers').then(function (list) {
     S.users = list;
     drawUsers();
   }).catch(function (e) { toast(msg(e), true); });
+  loadRequests();
+}
+function loadRequests() {
+  call('api_listLineRequests').then(drawRequests).catch(function (e) { toast(msg(e), true); });
+}
+function drawRequests(list) {
+  var box = $('#req');
+  if (!box) return;
+  if (!list.length) { box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="sect" style="margin:6px 0 14px"><h4>คำขอเชื่อม LINE (' + list.length + ')</h4><div class="list" id="rl"></div></div>';
+  var rl = $('#rl', box);
+  list.forEach(function (r) {
+    var c = document.createElement('article'); c.className = 'card';
+    c.innerHTML = '<div class="doc-top"><b class="n"></b><span class="chip">LINE</span></div><div class="meta e"></div>' +
+      '<div class="two" style="margin-top:10px">' +
+      (r.existing_user ? '<div class="hint ex" style="align-self:center"></div>'
+        : field('ชื่อผู้ใช้', '<input class="in nm" maxlength="100">') +
+          field('บทบาท', '<select class="in rs"><option value="teacher">อาจารย์</option><option value="adjunct">อาจารย์พิเศษ</option><option value="staff">เจ้าหน้าที่</option><option value="head">หัวหน้าภาควิชา</option><option value="admin">ผู้ดูแลระบบ (admin)</option></select>')) +
+      '</div><div class="acts" style="margin-top:8px"><button type="button" class="btn danger small rj">ปฏิเสธ</button><button type="button" class="btn small ap">อนุมัติ</button></div>';
+    $('.n', c).textContent = r.line_name || '(ไม่มีชื่อ LINE)';
+    $('.e', c).textContent = 'อีเมลที่ขอ: ' + r.email;
+    if (r.existing_user) $('.ex', c).textContent = 'อีเมลนี้เป็นของ ' + r.existing_user + ' อยู่แล้ว จะเชื่อม LINE เข้ากับบัญชีเดิม';
+    else $('.nm', c).value = r.line_name || '';
+    $('.ap', c).onclick = function () {
+      var b = this; b.disabled = true;
+      call('api_approveLine', r.line_user_id, r.existing_user ? {} : { name: $('.nm', c).value, role: $('.rs', c).value })
+        .then(function () { toast('อนุมัติแล้ว'); renderUsers(); })
+        .catch(function (e) { toast(msg(e), true); b.disabled = false; });
+    };
+    $('.rj', c).onclick = function () {
+      confirmBox('ปฏิเสธคำขอ', 'ปฏิเสธคำขอของ ' + (r.line_name || r.email) + '?', 'ปฏิเสธ').then(function (ok) {
+        if (!ok) return;
+        call('api_rejectLine', r.line_user_id).then(function () { toast('ปฏิเสธแล้ว'); loadRequests(); })
+          .catch(function (e) { toast(msg(e), true); });
+      });
+    };
+    rl.appendChild(c);
+  });
 }
 function drawUsers() {
   var ul = $('#ul');

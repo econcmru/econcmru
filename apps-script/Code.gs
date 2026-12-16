@@ -146,7 +146,7 @@ function lineRegister(idToken, email) {
   }
   notifyAdmins('มีคำขอเชื่อมบัญชี LINE ใหม่ — สารบรรณออนไลน์',
     'ชื่อใน LINE: ' + p.name + '\nอีเมลที่ขอ: ' + em +
-    '\n\nเปิดชีต LineLinks แล้วตั้งค่า status เป็น active เพื่ออนุมัติ (ต้องมีอีเมลนี้อยู่ในชีต Users/Emails อยู่ก่อนแล้ว)');
+    '\n\nเข้าแอป แท็บ ผู้ใช้ > คำขอเชื่อม LINE แล้วกดอนุมัติ');
   return { status: 'pending' };
 }
 
@@ -532,6 +532,45 @@ API.api_listUsers = function (token) {
   });
 };
 
+// ---- LINE registration requests: approve / reject from the app (no sheet editing, user_id auto-generated) ----
+API.api_listLineRequests = function (token) {
+  var s = requireSession(token);
+  if (s.user.role !== 'admin') throw new Error('เฉพาะผู้ดูแลระบบ');
+  return rowsWhere('LineLinks', { status: 'pending' }).map(function (l) {
+    var em = findRow('Emails', { email: String(l.email || '').toLowerCase() });
+    var u = em ? findRow('Users', { user_id: em.user_id }) : null;
+    return { line_user_id: l.line_user_id, line_name: l.line_name, email: l.email, requested_at: l.requested_at,
+      existing_user: u ? (String(u.display_name || '').trim() || u.name) : '' };
+  });
+};
+API.api_approveLine = function (token, lineUserId, data) {
+  var s = requireSession(token);
+  if (s.user.role !== 'admin') throw new Error('เฉพาะผู้ดูแลระบบ');
+  var link = findRow('LineLinks', { line_user_id: lineUserId });
+  if (!link) throw new Error('ไม่พบคำขอนี้');
+  var email = String(link.email || '').toLowerCase();
+  var em = findRow('Emails', { email: email });
+  var userId;
+  if (em) {
+    userId = em.user_id; // this email already belongs to a user: just link LINE to them
+  } else {
+    var role = String((data && data.role) || 'teacher');
+    if (['teacher', 'adjunct', 'staff', 'head', 'admin'].indexOf(role) < 0) role = 'teacher';
+    var name = String((data && data.name) || '').trim() || link.line_name || email;
+    userId = Utilities.getUuid(); // auto-generated user id
+    appendRow('Users', { user_id: userId, name: name, role: role, status: 'active', valid_until: '', perms: '', created_at: nowTh() });
+    appendRow('Emails', { email: email, user_id: userId, by: 'admin', added_at: nowTh() });
+  }
+  updateRow('LineLinks', { line_user_id: lineUserId }, { user_id: userId, status: 'active', updated_at: nowTh() });
+  return { ok: true };
+};
+API.api_rejectLine = function (token, lineUserId) {
+  var s = requireSession(token);
+  if (s.user.role !== 'admin') throw new Error('เฉพาะผู้ดูแลระบบ');
+  if (!findRow('LineLinks', { line_user_id: lineUserId })) throw new Error('ไม่พบคำขอนี้');
+  updateRow('LineLinks', { line_user_id: lineUserId }, { status: 'rejected', updated_at: nowTh() });
+  return { ok: true };
+};
 API.api_saveUser = function (token, data) {
   var s = requireSession(token);
   if (s.user.role !== 'admin') throw new Error('เฉพาะผู้ดูแลระบบ');
