@@ -261,14 +261,21 @@ function requireSession(token) {
   return { sid: s.sid, user: user, label: loginLabel(s.email, user) };
 }
 
-// what the page shows as ผู้บันทึก / อัปโหลดโดย: the email used to log in, without the
-// university domain (kanta.th@g.cmru.ac.th -> kanta.th; a Gmail login stays in full)
+// what the page shows as ผู้บันทึก / อัปโหลดโดย:
+//  1. the university email without its domain (kanta.th@g.cmru.ac.th -> kanta.th), preferring the
+//     one used for this login, else any of the user's emails on that domain
+//  2. otherwise the LINE name of the user's linked LINE account
+//  3. otherwise the full login email (e.g. a Gmail), otherwise the user's name
 function loginLabel(email, user) {
-  var em = String(email || '');
-  if (!em) { var first = rowsWhere('Emails', { user_id: user.user_id })[0]; em = first ? first.email : ''; }
-  if (!em) return user.name;
-  var suffix = '@' + cfg('email_domain');
-  return em.slice(-suffix.length).toLowerCase() === suffix.toLowerCase() ? em.slice(0, -suffix.length) : em;
+  var suffix = ('@' + cfg('email_domain')).toLowerCase();
+  var isUni = function (e) { return String(e).slice(-suffix.length).toLowerCase() === suffix; };
+  var cur = String(email || '');
+  var all = rowsWhere('Emails', { user_id: user.user_id }).map(function (r) { return String(r.email || ''); }).filter(Boolean);
+  var uni = isUni(cur) ? cur : (all.filter(isUni)[0] || '');
+  if (uni) return uni.slice(0, -suffix.length);
+  var links = rowsWhere('LineLinks', { user_id: user.user_id }).filter(function (l) { return l.status === 'active' && l.line_name; });
+  if (links.length) return links[0].line_name;
+  return cur || all[0] || user.name;
 }
 function isUserUsable(user) {
   if (user.status !== 'active') return false;
