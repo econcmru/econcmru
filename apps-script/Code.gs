@@ -14,6 +14,13 @@
  */
 
 // ===================================================================
+// Fill these in, then run setupSheetsAndConfig() once — it writes them
+// into Script Properties for you, so there is no separate manual step.
+// ===================================================================
+var LINE_LOGIN_CHANNEL_ID = '2013226435';
+var FILES_FOLDER_ID = '1_4ZrIeiRtwAHeNseimPbH7-MJEENzsa9';
+
+// ===================================================================
 // Config / constants
 // ===================================================================
 var SESSION_DAYS = 180;           // how long a login stays valid (both "remember" and not — see ASSUMPTION in SETUP.md)
@@ -76,8 +83,8 @@ function dispatch(body) {
 // ===================================================================
 function verifyLineIdToken(idToken) {
   if (!idToken) throw new Error('ยืนยันตัวตนกับ LINE ไม่สำเร็จ: ไม่มี idToken');
-  var channelId = PropertiesService.getScriptProperties().getProperty('LINE_LOGIN_CHANNEL_ID');
-  if (!channelId) throw new Error('ยังไม่ได้ตั้งค่า LINE_LOGIN_CHANNEL_ID ใน Script Properties');
+  var channelId = PropertiesService.getScriptProperties().getProperty('LINE_LOGIN_CHANNEL_ID') || LINE_LOGIN_CHANNEL_ID;
+  if (!channelId) throw new Error('ยังไม่ได้ตั้งค่า LINE_LOGIN_CHANNEL_ID');
   var res = UrlFetchApp.fetch('https://api.line.me/oauth2/v2.1/verify', {
     method: 'post',
     payload: { id_token: idToken, client_id: channelId },
@@ -435,8 +442,8 @@ function markFileRemoved(docKey, kind, enclId) {
   }).forEach(function (f) { updateRow('Files', { file_id: f.file_id }, { status: 'removed' }); });
 }
 function filesFolder() {
-  var id = PropertiesService.getScriptProperties().getProperty('FILES_FOLDER_ID');
-  if (!id) throw new Error('ยังไม่ได้ตั้งค่า FILES_FOLDER_ID ใน Script Properties');
+  var id = PropertiesService.getScriptProperties().getProperty('FILES_FOLDER_ID') || FILES_FOLDER_ID;
+  if (!id) throw new Error('ยังไม่ได้ตั้งค่า FILES_FOLDER_ID');
   return DriveApp.getFolderById(id);
 }
 function guessMime(filename) {
@@ -686,6 +693,14 @@ function nextSeq(yearBe) {
 // One-time setup — run this manually from the Apps Script editor
 // ===================================================================
 function setupSheetsAndConfig() {
+  // write LINE_LOGIN_CHANNEL_ID / FILES_FOLDER_ID into Script Properties so you don't
+  // have to add them by hand — edit the two constants near the top of this file first
+  // if you need to change either value, then re-run this function.
+  PropertiesService.getScriptProperties().setProperties({
+    LINE_LOGIN_CHANNEL_ID: LINE_LOGIN_CHANNEL_ID,
+    FILES_FOLDER_ID: FILES_FOLDER_ID
+  });
+
   Object.keys(SHEETS).forEach(function (name) { sheetFor(name); });
   Object.keys(DEFAULT_CONFIG).forEach(function (key) {
     if (!findRow('Config', { key: key })) appendRow('Config', { key: key, value: DEFAULT_CONFIG[key] });
@@ -697,5 +712,5 @@ function setupSheetsAndConfig() {
     appendRow('Emails', { email: 'CHANGE-ME@g.cmru.ac.th', user_id: adminId, by: 'admin', added_at: nowIso() });
     Logger.log('Seeded an admin user with placeholder email CHANGE-ME@g.cmru.ac.th — edit the Emails sheet now.');
   }
-  Logger.log('Sheets ready. Now set Script Properties: LINE_LOGIN_CHANNEL_ID, FILES_FOLDER_ID. See SETUP.md.');
+  Logger.log('Sheets ready and Script Properties set. Now Deploy as a Web App. See SETUP.md.');
 }

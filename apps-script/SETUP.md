@@ -17,25 +17,13 @@ was never deployed — review it, or have it reviewed, before go-live.
 
 1. Create a new Google Sheet (any name, e.g. "edoc-econ-data"). This is your database.
 2. In the Sheet: **Extensions → Apps Script**.
-3. Delete the default `Code.gs` content and paste in this folder's `Code.gs`.
+3. Delete the default `Code.gs` content and paste in this folder's `Code.gs` — as is, nothing to edit.
+   It already has your `LINE_LOGIN_CHANNEL_ID` (`2013226435`) and `FILES_FOLDER_ID`
+   (`1_4ZrIeiRtwAHeNseimPbH7-MJEENzsa9`) filled in near the top of the file. If either
+   ever changes, edit those two lines and re-run step 2 below.
 4. Save the project (give it a name, e.g. "edoc-econ-backend").
 
-## 2. Create a Drive folder for uploaded files
-
-Create a Google Drive folder (e.g. "edoc-econ-files") that the uploaded
-Word/PDF files will be stored in. Copy its folder ID from the URL
-(`drive.google.com/drive/folders/<FOLDER_ID>`).
-
-## 3. Script Properties
-
-In the Apps Script editor: **Project Settings → Script Properties → Add script property**, add:
-
-| Key | Value |
-|---|---|
-| `LINE_LOGIN_CHANNEL_ID` | The numeric Channel ID of your **LINE Login channel** (from LINE Developers Console) |
-| `FILES_FOLDER_ID` | The Drive folder ID from step 2 |
-
-## 4. Run the one-time setup function
+## 2. Run the one-time setup function
 
 In the Apps Script editor, select the `setupSheetsAndConfig` function from
 the function dropdown and click **Run**. The first run will ask you to
@@ -43,8 +31,10 @@ authorize the script (Sheets, Drive, Gmail scopes) — approve it.
 
 This creates all the sheets (`Config`, `Users`, `Emails`, `LineLinks`,
 `Sessions`, `Otp`, `Tickets`, `Docs`, `Enclosures`, `Files`) with headers,
-seeds default `Config` values, and — if the `Users` sheet is empty — seeds
-one placeholder admin user.
+writes `LINE_LOGIN_CHANNEL_ID` and `FILES_FOLDER_ID` into Script
+Properties for you (no manual "Add script property" step needed), seeds
+default `Config` values, and — if the `Users` sheet is empty — seeds one
+placeholder admin user.
 
 **Immediately after running it**, open the Sheet, go to the `Emails` tab,
 and replace `CHANGE-ME@g.cmru.ac.th` with a real email address you control
@@ -57,7 +47,7 @@ e.g. `ศศ` → `ศศ001/2569` — leave blank for a plain `001/2569`),
 `email_domain` (used to validate the self-registration email in
 `index.html`).
 
-## 5. Deploy as a Web App
+## 3. Deploy as a Web App
 
 **Deploy → New deployment → Web app**
 - Execute as: **Me**
@@ -73,7 +63,7 @@ install steps.
 > you don't have to update `config.js` again (the main README already says
 > this).
 
-## 6. Approving a LINE login
+## 4. Approving a LINE login
 
 Per the main README: when someone opens the LIFF page and isn't linked
 yet, they land on the "register" form, type their university email, and a
