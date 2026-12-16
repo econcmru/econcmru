@@ -510,6 +510,26 @@ function loadDocs(year) {
     if (S.me && !S.me.display_name && !S.askedName) { S.askedName = true; openAccount(); }
   }).catch(function (e) { if (S.me) { render(); toast(msg(e), true); } });
 }
+// ---- auto-refresh: every AUTO_REFRESH_SEC while the page is open and visible, and when you come back to it ----
+var AUTO_REFRESH_SEC = 60;
+var lastRefresh = Date.now(), refreshing = false;
+function autoRefresh(force) {
+  if (!S.me || !S.token || refreshing || document.hidden) return;
+  if (document.querySelector('.ov')) return; // never refresh under an open form
+  var a = document.activeElement;
+  if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return; // or while someone is typing
+  if (!force && Date.now() - lastRefresh < AUTO_REFRESH_SEC * 1000 - 1000) return;
+  if (S.tab === 'users') return;
+  refreshing = true;
+  call('api_listDocs', S.year || null).then(function (r) {
+    S.docs = r.docs; S.year = r.year; S.years = r.years; lastRefresh = Date.now();
+    if (!document.querySelector('.ov')) renderMain();
+  }).catch(function () {}).then(function () { refreshing = false; });
+}
+setInterval(autoRefresh, AUTO_REFRESH_SEC * 1000);
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden && Date.now() - lastRefresh > 15000) autoRefresh(true);
+});
 function getDoc(key) { return S.docs.filter(function (d) { return d.doc_key === key; })[0]; }
 function upsert(doc) {
   var i = S.docs.map(function (d) { return d.doc_key; }).indexOf(doc.doc_key);
