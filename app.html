@@ -908,8 +908,6 @@ function renderReport() {
   var years = S.years.length ? S.years : [S.cfg.year_be];
   var total = S.docs.length;
   var voided = S.docs.filter(function (d) { return d.status === 'void'; }).length;
-  var withWord = S.docs.filter(function (d) { return d.files.word; }).length;
-  var withPdf = S.docs.filter(function (d) { return d.files.pdf; }).length;
   $('#main').innerHTML =
     '<div class="bar-row"><div><div class="h"><h2>รายงานทะเบียนหนังสือ</h2></div><div class="hbar" style="margin-top:0"></div></div><div style="flex:1"></div>' +
     '<select class="in" id="yr" style="width:auto" aria-label="ปี พ.ศ.">' +
@@ -917,9 +915,7 @@ function renderReport() {
     '<div class="stats">' +
     '<div class="stat"><b>' + total + '</b><span>เลขที่ทั้งหมด</span></div>' +
     '<div class="stat"><b>' + (total - voided) + '</b><span>ใช้งานอยู่</span></div>' +
-    '<div class="stat"><b>' + voided + '</b><span>ยกเลิก</span></div>' +
-    '<div class="stat"><b>' + withWord + '</b><span>มีไฟล์ Word</span></div>' +
-    '<div class="stat"><b>' + withPdf + '</b><span>มีไฟล์ PDF</span></div></div>' +
+    '<div class="stat"><b>' + voided + '</b><span>ยกเลิก</span></div></div>' +
     '<button class="btn" id="csv">ดาวน์โหลดทะเบียน (CSV)</button>' +
     '<p class="hint" style="margin-top:10px">ไฟล์ CSV เปิดด้วย Excel หรือ Google Sheets ได้ มีทุกรายการของปีที่เลือก รวมรายการที่ยกเลิก</p>';
   $('#yr').onchange = function () { loadDocs(+this.value); };
