@@ -122,6 +122,11 @@ function register(idToken) {
 }
 
 function start() {
+  // Opened as a plain web link outside the LINE app (not via the rich menu or a liff.line.me link,
+  // and not returning from a LINE login): go to the email + OTP web login instead of forcing LINE.
+  var inLine = /\bLine\//i.test(navigator.userAgent);
+  var liffReturn = /[?&](code|liff\.state|liffClientId)=/.test(location.search);
+  if (!inLine && !liffReturn) { location.replace('app.html'); return; }
   if (!configured()) { show('🔧', 'ยังไม่ได้ตั้งค่า', ['แก้ไฟล์ config.js ใส่ LIFF_ID และ API_URL ก่อนใช้งาน']); return; }
   if (typeof liff === 'undefined') { fail(new Error('โหลด LINE SDK ไม่สำเร็จ')); return; }
   liff.init({ liffId: C.LIFF_ID }).then(function () {
