@@ -1,6 +1,6 @@
 # edoc — หน้า LIFF ของระบบสารบรรณ (ภาควิชานิเทศศาสตร์ มรภ.เชียงใหม่)
 
-หน้าเว็บคงที่ (static) ที่ริชเมนู LINE OA `@nithedcmru` เปิดผ่าน LIFF
+หน้าเว็บคงที่ (static) ที่ริชเมนู LINE OA `@econcmru` เปิดผ่าน LIFF
 ทำหน้าที่: ยืนยันตัวตนด้วย LINE → ส่ง ID token ให้ Apps Script ตรวจ → ได้ตั๋วใช้ครั้งเดียว → เด้งเข้าเว็บสารบรรณ
 หรือแสดงฟอร์มลงทะเบียน (กรอกอีเมล @g.cmru.ac.th รอแอดมินอนุมัติในชีต `LineLinks`)
 
@@ -11,9 +11,9 @@
 - `config.js` — ค่า `LIFF_ID`, `API_URL`, `EMAIL_DOMAIN` (ไม่ใช่ความลับ)
 
 ## ขั้นตอนติดตั้ง
-1. **GitHub Pages**: Settings → Pages → Deploy from a branch → `main` / root จะได้ `https://nithedcmru.github.io/edoc/`
-2. **LINE Developers**: สร้าง LINE Login channel ภายใต้ Provider เดียวกับ OA `@nithedcmru` แล้วเพิ่ม LIFF
-   - Endpoint URL = `https://nithedcmru.github.io/edoc/`
+1. **GitHub Pages**: Settings → Pages → Deploy from a branch → `main` / root จะได้ `https://econcmru.github.io/edoc/`
+2. **LINE Developers**: สร้าง LINE Login channel ภายใต้ Provider เดียวกับ OA `@econcmru` แล้วเพิ่ม LIFF
+   - Endpoint URL = `https://econcmru.github.io/edoc/`
    - Size = Full, Scopes = `openid` และ `profile`
    - ตั้ง channel เป็น Published
 3. **แก้ `config.js`**: ใส่ LIFF ID และลิงก์ Web app `/exec` (ลิงก์เต็มของ Deployment)
