@@ -243,7 +243,9 @@ function requireSession(token) {
   if (!s || s.revoked === 'yes' || isExpired(s.expires_at)) throw new Error('AUTH_REQUIRED');
   var user = findRow('Users', { user_id: s.user_id });
   if (!user || !isUserUsable(user)) throw new Error('AUTH_REQUIRED');
-  updateRow('Sessions', { sid: s.sid }, { last_used: nowIso() });
+  // only write last_used if it's more than 10 minutes old — saves a sheet write on almost every call
+  var last = new Date(s.last_used).getTime();
+  if (!last || Date.now() - last > 10 * 60000) updateRow('Sessions', { sid: s.sid }, { last_used: nowIso() });
   return { sid: s.sid, user: user };
 }
 
@@ -609,22 +611,33 @@ API.api_addEmailVerify = function (token, email, code) {
 // ===================================================================
 // Generic sheet helpers (tiny row store on top of Google Sheets)
 // ===================================================================
+// ---------- per-request cache ----------
+// Each web-app call is its own execution, so these start empty every request.
+// Reading a whole sheet costs ~100-500 ms; with the cache each sheet is read at
+// most once per request instead of once per lookup.
+var ROW_CACHE = {};   // sheet name -> array of row objects
+var SHEET_CACHE = {}; // sheet name -> Sheet object
+var SS_CACHE = null;
+
 function ss() {
+  if (SS_CACHE) return SS_CACHE;
   var a = SpreadsheetApp.getActive();
-  if (a) return a;
+  if (a) return (SS_CACHE = a);
   var id = SHEET_ID || PropertiesService.getScriptProperties().getProperty('SHEET_ID');
-  if (id) return SpreadsheetApp.openById(id);
+  if (id) return (SS_CACHE = SpreadsheetApp.openById(id));
   throw new Error('This script is not bound to a Spreadsheet and no SHEET_ID is set. ' +
     'Either open this project via the Sheet\'s own Extensions → Apps Script menu, ' +
     'or paste the Sheet\'s ID into the SHEET_ID constant near the top of this file and re-run.');
 }
 function sheetFor(name) {
+  if (SHEET_CACHE[name]) return SHEET_CACHE[name];
   var sh = ss().getSheetByName(name);
   if (!sh) { sh = ss().insertSheet(name); sh.appendRow(SHEETS[name]); sh.setFrozenRows(1); }
-  return sh;
+  return (SHEET_CACHE[name] = sh);
 }
 function headerOf(name) { return SHEETS[name]; }
 function allRows(name) {
+  if (ROW_CACHE[name]) return ROW_CACHE[name];
   var sh = sheetFor(name), vals = sh.getDataRange().getValues();
   var header = vals[0], out = [];
   for (var r = 1; r < vals.length; r++) {
@@ -641,7 +654,7 @@ function allRows(name) {
     obj.__row = r + 1;
     if (!blank) out.push(obj);
   }
-  return out;
+  return (ROW_CACHE[name] = out);
 }
 function rowsWhere(name, match) {
   return allRows(name).filter(function (o) {
@@ -652,6 +665,7 @@ function findRow(name, match) { return rowsWhere(name, match)[0] || null; }
 function appendRow(name, obj) {
   var header = headerOf(name);
   sheetFor(name).appendRow(header.map(function (h) { return obj[h] != null ? obj[h] : ''; }));
+  delete ROW_CACHE[name]; // next read picks up the new row and its real row number
 }
 function updateRow(name, match, patch) {
   var sh = sheetFor(name), header = headerOf(name);
@@ -659,7 +673,9 @@ function updateRow(name, match, patch) {
   rows.forEach(function (row) {
     Object.keys(patch).forEach(function (k) {
       var col = header.indexOf(k);
-      if (col >= 0) sh.getRange(row.__row, col + 1).setValue(patch[k]);
+      if (col < 0) return;
+      sh.getRange(row.__row, col + 1).setValue(patch[k]);
+      row[k] = String(patch[k]); // keep the cached copy in step, no re-read needed
     });
   });
   return rows.length;
@@ -668,6 +684,7 @@ function deleteRows(name, match) {
   var sh = sheetFor(name);
   var rows = rowsWhere(name, match).sort(function (a, b) { return b.__row - a.__row; }); // bottom-up so row numbers stay valid
   rows.forEach(function (row) { sh.deleteRow(row.__row); });
+  if (rows.length) delete ROW_CACHE[name]; // row numbers below have shifted
 }
 function distinctValues(name, col) {
   var seen = {}, out = [];
@@ -707,11 +724,13 @@ function nextSeq(yearBe) {
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
+    delete ROW_CACHE.Config; // must read the counter fresh inside the lock, never from cache
     var key = 'seq_' + yearBe;
     var cur = Number(cfg(key) || '0') + 1;
     var row = findRow('Config', { key: key });
     if (row) updateRow('Config', { key: key }, { value: String(cur) });
     else appendRow('Config', { key: key, value: String(cur) });
+    SpreadsheetApp.flush(); // commit before releasing the lock so the next request sees it
     return cur;
   } finally {
     lock.releaseLock();
