@@ -24,7 +24,7 @@ var FILES_FOLDER_ID = '1_4ZrIeiRtwAHeNseimPbH7-MJEENzsa9';
 // If instead you created this as its own project (script.new / script.google.com),
 // paste the Sheet's ID here — the long id in its URL:
 // https://docs.google.com/spreadsheets/d/THIS_PART_HERE/edit
-var SHEET_ID = '';
+var SHEET_ID = '12Gz0b90K_yoKKAqt1eyVP1Z-nj0UowU6I6M7KYo_J-w';
 
 // ===================================================================
 // Config / constants
