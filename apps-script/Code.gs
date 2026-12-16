@@ -26,7 +26,7 @@ var FILES_FOLDER_ID = '1_4ZrIeiRtwAHeNseimPbH7-MJEENzsa9';
 // https://docs.google.com/spreadsheets/d/THIS_PART_HERE/edit
 var SHEET_ID = '12Gz0b90K_yoKKAqt1eyVP1Z-nj0UowU6I6M7KYo_J-w';
 // Document number = this prefix + the running number, e.g. อว 0612.05.07/1, /2, /3 ...
-// The running number restarts at 1 each Buddhist year (Config sheet row seq_<year>).
+// The running number restarts at 1 each Buddhist year; next = highest seq in Docs + 1.
 var DOC_NO_PREFIX = 'อว 0612.05.07/';
 
 // ===================================================================
@@ -754,19 +754,22 @@ function randomHex(nChars) {
   return out.slice(0, nChars);
 }
 
-// ---------- atomic running-number counter (per Buddhist year) ----------
+// ---------- atomic running-number (per Buddhist year) ----------
+// The next number is always (highest seq still in the Docs sheet for that year) + 1,
+// so if you delete the latest document(s) from the sheet, the number is reused
+// instead of skipped. Voided documents stay in the sheet and keep their number.
 function nextSeq(yearBe) {
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    delete ROW_CACHE.Config; // must read the counter fresh inside the lock, never from cache
-    var key = 'seq_' + yearBe;
-    var cur = Number(cfg(key) || '0') + 1;
-    var row = findRow('Config', { key: key });
-    if (row) updateRow('Config', { key: key }, { value: String(cur) });
-    else appendRow('Config', { key: key, value: String(cur) });
-    SpreadsheetApp.flush(); // commit before releasing the lock so the next request sees it
-    return cur;
+    delete ROW_CACHE.Docs; // read Docs fresh inside the lock, never from cache
+    var max = 0;
+    rowsWhere('Docs', { year_be: String(yearBe) }).forEach(function (d) {
+      var n = Number(d.seq);
+      if (n > max) max = n;
+    });
+    SpreadsheetApp.flush();
+    return max + 1;
   } finally {
     lock.releaseLock();
   }

@@ -57,10 +57,13 @@ when showing who saved a document).
 
 **Document numbers** are `อว 0612.05.07/` + a running number
 (`อว 0612.05.07/1`, `/2`, …), set by `DOC_NO_PREFIX` near the top of
-`Code.gs`. The running number restarts at 1 for each Buddhist year; the
-current count is the `seq_<year>` row in `Config` (e.g. `seq_2569`). To
-continue from an existing paper register, set that row's value to the
-last number already used — the next document gets that number + 1.
+`Code.gs`. The running number restarts at 1 for each Buddhist year. The
+next number is always the highest number still in the `Docs` sheet for that
+year + 1, so if you delete the latest document(s) from the sheet, that number
+is reused. Deleting one from the middle leaves a gap (the next document still
+takes highest + 1). To start after an existing paper register, add a row to
+`Docs` is not needed: just create documents until you reach the number, or
+tell the developer to add a start-offset setting.
 
 ## 3. Deploy as a Web App
 
