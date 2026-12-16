@@ -163,6 +163,8 @@ function notifyAdmins(subject, body) {
 }
 
 function makeTicket(userId, email) {
+  // every LINE menu tap makes a ticket; drop used/expired ones so the sheet stays small
+  deleteWhere('Tickets', function (r) { return r.used === 'yes' || isExpired(r.expires_at); });
   var t = randomHex(64); // frontend requires exactly /[a-f0-9]{64}/
   appendRow('Tickets', { ticket: t, user_id: userId, expires_at: nowIso(TICKET_TTL_MS), used: 'no', email: email || '' });
   return t;
@@ -232,6 +234,14 @@ API.api_logoutAll = function (token) {
 function startSession(userId, device, email) {
   var user = findRow('Users', { user_id: userId });
   if (!user || !isUserUsable(user)) throw new Error('บัญชีนี้ไม่สามารถใช้งานได้ กรุณาติดต่อเจ้าหน้าที่ภาควิชา');
+  // Sessions is read on every request, so keep it small: drop this user's dead sessions, and
+  // since opening from LINE logs in afresh each time, replace the previous LINE session from the
+  // same kind of device rather than piling up a new row per tap.
+  var fromLine = /^LINE /.test(device || '');
+  deleteWhere('Sessions', function (r) {
+    if (r.user_id !== userId) return false;
+    return r.revoked === 'yes' || isExpired(r.expires_at) || (fromLine && r.device === device);
+  });
   var token = randomHex(48);
   appendRow('Sessions', { sid: Utilities.getUuid(), user_id: userId, token_hash: sha256(token), device: device || '',
     created_at: nowTh(), last_used: nowTh(), expires_at: nowIso(SESSION_DAYS * 86400000), revoked: 'no', email: email || '' });
@@ -695,6 +705,12 @@ function updateRow(name, match, patch) {
     });
   });
   return rows.length;
+}
+function deleteWhere(name, test) {
+  var sh = sheetFor(name);
+  var rows = allRows(name).filter(test).sort(function (a, b) { return b.__row - a.__row; }); // bottom-up
+  rows.forEach(function (row) { sh.deleteRow(row.__row); });
+  if (rows.length) delete ROW_CACHE[name];
 }
 function deleteRows(name, match) {
   var sh = sheetFor(name);

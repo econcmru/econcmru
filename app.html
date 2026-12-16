@@ -836,6 +836,10 @@ function openDoc(key) {
     if (d.status === 'void') $('#vr', m.body).textContent = d.void_reason;
     var f = $('#df', m.body);
     f.elements.title.value = d.title; f.to.value = d.to; f.date.value = d.date;
+    // grow the title box to fit long titles instead of hiding lines behind a scroll (matters on phones)
+    var ta = f.elements.title;
+    function fit() { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px'; }
+    ta.addEventListener('input', fit); fit();
 
     f.onsubmit = function (e) {
       e.preventDefault();
