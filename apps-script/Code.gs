@@ -110,6 +110,7 @@ function lineEnter(idToken) {
   var p = verifyLineIdToken(idToken);
   var link = findRow('LineLinks', { line_user_id: p.sub });
   if (!link) return { status: 'none' };
+  link.status = String(link.status || '').trim().toLowerCase(); // tolerate "Active" or a trailing space typed by hand
   if (link.status === 'pending') return { status: 'pending', email: link.email };
   if (link.status === 'rejected') return { status: 'rejected' };
   if (link.status === 'disabled') return { status: 'disabled' };
@@ -286,7 +287,7 @@ function ownerNameOf(d) {
   return (u && String(u.display_name || '').trim()) || d.owner_name;
 }
 function isUserUsable(user) {
-  if (user.status !== 'active') return false;
+  if (String(user.status || '').trim().toLowerCase() !== 'active') return false;
   if (user.valid_until && dateOnly(user.valid_until) < todayIso()) return false;
   return true;
 }
