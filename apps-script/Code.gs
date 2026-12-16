@@ -392,7 +392,10 @@ API.api_voidDoc = function (token, key, reason) {
   var d = requireDoc(key);
   if (!can(s, 'void')) throw new Error('ไม่มีสิทธิ์ยกเลิกเลข');
   if (d.status !== 'active') throw new Error('เอกสารนี้ถูกยกเลิกไปแล้ว');
-  updateRow('Docs', { doc_key: key }, { status: 'void', void_reason: String(reason || ''), updated_at: nowTh() });
+  // release the number right away: the cancelled row keeps its history as "<number> (ยกเลิก)"
+  // and the next new document can take the number
+  updateRow('Docs', { doc_key: key }, { status: 'void', void_reason: String(reason || ''), seq: '',
+    doc_no: String(d.doc_no).replace(/ \(ยกเลิก\)$/, '') + ' (ยกเลิก)', updated_at: nowTh() });
   return docView(findRow('Docs', { doc_key: key }), s);
 };
 
