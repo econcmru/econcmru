@@ -25,6 +25,9 @@ var FILES_FOLDER_ID = '1_4ZrIeiRtwAHeNseimPbH7-MJEENzsa9';
 // paste the Sheet's ID here — the long id in its URL:
 // https://docs.google.com/spreadsheets/d/THIS_PART_HERE/edit
 var SHEET_ID = '12Gz0b90K_yoKKAqt1eyVP1Z-nj0UowU6I6M7KYo_J-w';
+// Document number = this prefix + the running number, e.g. อว 0612.05.07/1, /2, /3 ...
+// The running number restarts at 1 each Buddhist year (Config sheet row seq_<year>).
+var DOC_NO_PREFIX = 'อว 0612.05.07/';
 
 // ===================================================================
 // Config / constants
@@ -39,9 +42,9 @@ var SHEETS = {
   Users:      ['user_id', 'name', 'role', 'status', 'valid_until', 'perms', 'created_at'],
   Emails:     ['email', 'user_id', 'by', 'added_at'],
   LineLinks:  ['line_user_id', 'line_name', 'email', 'user_id', 'status', 'requested_at', 'updated_at'],
-  Sessions:   ['sid', 'user_id', 'token_hash', 'device', 'created_at', 'last_used', 'expires_at', 'revoked'],
+  Sessions:   ['sid', 'user_id', 'token_hash', 'device', 'created_at', 'last_used', 'expires_at', 'revoked', 'email'],
   Otp:        ['email', 'purpose', 'code_hash', 'target_user_id', 'expires_at', 'attempts', 'created_at'],
-  Tickets:    ['ticket', 'user_id', 'expires_at', 'used'],
+  Tickets:    ['ticket', 'user_id', 'expires_at', 'used', 'email'],
   Docs:       ['doc_key', 'doc_no', 'year_be', 'seq', 'title', 'to_name', 'doc_date', 'owner_id', 'owner_name',
                'status', 'void_reason', 'created_at', 'updated_at'],
   Enclosures: ['encl_id', 'doc_key', 'no', 'label', 'status'],
@@ -54,7 +57,6 @@ var DEFAULT_CONFIG = {
   year_be: String(new Date().getFullYear() + 543),
   max_mb: '10',
   max_encl: '5',
-  doc_prefix: '',           // e.g. 'ศศ' — put in front of the running number if the department wants one
   email_domain: 'g.cmru.ac.th'
 };
 
@@ -119,12 +121,12 @@ function lineEnter(idToken) {
     var em = findRow('Emails', { email: String(link.email || '').toLowerCase() });
     if (!em) return { status: 'disabled' }; // approved but no matching Users/Emails row yet — ask admin to check
     userId = em.user_id;
-    updateRow('LineLinks', { line_user_id: p.sub }, { user_id: userId, updated_at: nowIso() });
+    updateRow('LineLinks', { line_user_id: p.sub }, { user_id: userId, updated_at: nowTh() });
   }
   var user = findRow('Users', { user_id: userId });
   if (!user || !isUserUsable(user)) return { status: 'rejected' };
 
-  var ticket = makeTicket(userId);
+  var ticket = makeTicket(userId, link.email);
   return { status: 'ok', name: user.name, ticket: ticket };
 }
 
@@ -137,10 +139,10 @@ function lineRegister(idToken, email) {
   }
   var existing = findRow('LineLinks', { line_user_id: p.sub });
   if (existing) {
-    updateRow('LineLinks', { line_user_id: p.sub }, { email: em, line_name: p.name, status: 'pending', updated_at: nowIso() });
+    updateRow('LineLinks', { line_user_id: p.sub }, { email: em, line_name: p.name, status: 'pending', updated_at: nowTh() });
   } else {
     appendRow('LineLinks', { line_user_id: p.sub, line_name: p.name, email: em, user_id: '', status: 'pending',
-      requested_at: nowIso(), updated_at: nowIso() });
+      requested_at: nowTh(), updated_at: nowTh() });
   }
   notifyAdmins('มีคำขอเชื่อมบัญชี LINE ใหม่ — สารบรรณออนไลน์',
     'ชื่อใน LINE: ' + p.name + '\nอีเมลที่ขอ: ' + em +
@@ -160,9 +162,9 @@ function notifyAdmins(subject, body) {
   try { MailApp.sendEmail(list.join(','), subject, body); } catch (e) { /* don't let a mail failure break registration */ }
 }
 
-function makeTicket(userId) {
+function makeTicket(userId, email) {
   var t = randomHex(64); // frontend requires exactly /[a-f0-9]{64}/
-  appendRow('Tickets', { ticket: t, user_id: userId, expires_at: nowIso(TICKET_TTL_MS), used: 'no' });
+  appendRow('Tickets', { ticket: t, user_id: userId, expires_at: nowIso(TICKET_TTL_MS), used: 'no', email: email || '' });
   return t;
 }
 
@@ -175,7 +177,7 @@ API.api_ticketLogin = function (ticket, device) {
   var row = findRow('Tickets', { ticket: ticket });
   if (!row || row.used === 'yes' || isExpired(row.expires_at)) throw new Error('ตั๋วเข้าใช้งานหมดอายุ กรุณาเปิดจากเมนู LINE อีกครั้ง');
   updateRow('Tickets', { ticket: ticket }, { used: 'yes' });
-  return startSession(row.user_id, device);
+  return startSession(row.user_id, device, row.email);
 };
 
 API.api_requestOtp = function (email) {
@@ -187,7 +189,7 @@ API.api_requestOtp = function (email) {
   var code = ('' + Math.floor(100000 + Math.random() * 900000));
   deleteRows('Otp', { email: em, purpose: 'login' });
   appendRow('Otp', { email: em, purpose: 'login', code_hash: sha256(code), target_user_id: '',
-    expires_at: nowIso(OTP_MINUTES * 60000), attempts: '0', created_at: nowIso() });
+    expires_at: nowIso(OTP_MINUTES * 60000), attempts: '0', created_at: nowTh() });
   MailApp.sendEmail(em, 'รหัส OTP เข้าสู่ระบบสารบรรณออนไลน์',
     'รหัสของคุณคือ ' + code + ' (ใช้ได้ภายใน ' + OTP_MINUTES + ' นาที)\nหากไม่ได้ร้องขอ กรุณาเพิกเฉยต่ออีเมลนี้');
   return { minutes: OTP_MINUTES };
@@ -205,7 +207,7 @@ API.api_verifyOtp = function (email, code, device) {
   deleteRows('Otp', { email: em, purpose: 'login' });
   var emRow = findRow('Emails', { email: em });
   if (!emRow) throw new Error('ไม่พบอีเมลนี้ในระบบ');
-  return startSession(emRow.user_id, device);
+  return startSession(emRow.user_id, device, em);
 };
 
 API.api_me = function (token) {
@@ -227,12 +229,12 @@ API.api_logoutAll = function (token) {
   return {};
 };
 
-function startSession(userId, device) {
+function startSession(userId, device, email) {
   var user = findRow('Users', { user_id: userId });
   if (!user || !isUserUsable(user)) throw new Error('บัญชีนี้ไม่สามารถใช้งานได้ กรุณาติดต่อเจ้าหน้าที่ภาควิชา');
   var token = randomHex(48);
   appendRow('Sessions', { sid: Utilities.getUuid(), user_id: userId, token_hash: sha256(token), device: device || '',
-    created_at: nowIso(), last_used: nowIso(), expires_at: nowIso(SESSION_DAYS * 86400000), revoked: 'no' });
+    created_at: nowTh(), last_used: nowTh(), expires_at: nowIso(SESSION_DAYS * 86400000), revoked: 'no', email: email || '' });
   return { token: token, user: userView(user), config: configView() };
 }
 
@@ -244,14 +246,23 @@ function requireSession(token) {
   var user = findRow('Users', { user_id: s.user_id });
   if (!user || !isUserUsable(user)) throw new Error('AUTH_REQUIRED');
   // only write last_used if it's more than 10 minutes old — saves a sheet write on almost every call
-  var last = new Date(s.last_used).getTime();
-  if (!last || Date.now() - last > 10 * 60000) updateRow('Sessions', { sid: s.sid }, { last_used: nowIso() });
-  return { sid: s.sid, user: user };
+  var last = parseTh(s.last_used);
+  if (!last || Date.now() - last > 10 * 60000) updateRow('Sessions', { sid: s.sid }, { last_used: nowTh() });
+  return { sid: s.sid, user: user, label: loginLabel(s.email, user) };
 }
 
+// what the page shows as ผู้บันทึก / อัปโหลดโดย: the email used to log in, without the
+// university domain (kanta.th@g.cmru.ac.th -> kanta.th; a Gmail login stays in full)
+function loginLabel(email, user) {
+  var em = String(email || '');
+  if (!em) { var first = rowsWhere('Emails', { user_id: user.user_id })[0]; em = first ? first.email : ''; }
+  if (!em) return user.name;
+  var suffix = '@' + cfg('email_domain');
+  return em.slice(-suffix.length).toLowerCase() === suffix.toLowerCase() ? em.slice(0, -suffix.length) : em;
+}
 function isUserUsable(user) {
   if (user.status !== 'active') return false;
-  if (user.valid_until && String(user.valid_until) < todayIso()) return false;
+  if (user.valid_until && dateOnly(user.valid_until) < todayIso()) return false;
   return true;
 }
 
@@ -309,7 +320,7 @@ function docView(d, session) {
       return { encl_id: e.encl_id, no: Number(e.no), label: e.label, file: f ? fileView(f) : null };
     });
   return {
-    doc_key: d.doc_key, doc_no: d.doc_no, title: d.title, to: d.to_name, date: d.doc_date,
+    doc_key: d.doc_key, doc_no: d.doc_no, title: d.title, to: d.to_name, date: dateOnly(d.doc_date),
     owner_id: d.owner_id, owner_name: d.owner_name, status: d.status, void_reason: d.void_reason || '',
     created_at: d.created_at, updated_at: d.updated_at, year_be: Number(d.year_be),
     canEdit: d.status === 'active' && canEditDoc(session, d),
@@ -339,12 +350,11 @@ API.api_createDoc = function (token, data) {
   if (!title || !to) throw new Error('กรุณากรอกชื่อเรื่องและเรียน');
   var yearBe = String(gregorianToBe(date));
   var seq = nextSeq(yearBe);
-  var prefix = cfg('doc_prefix') || '';
-  var doc_no = prefix + pad3(seq) + '/' + yearBe;
+  var doc_no = DOC_NO_PREFIX + seq;
   var doc_key = Utilities.getUuid();
   var row = { doc_key: doc_key, doc_no: doc_no, year_be: yearBe, seq: String(seq), title: title, to_name: to,
-    doc_date: date, owner_id: s.user.user_id, owner_name: s.user.name, status: 'active', void_reason: '',
-    created_at: nowIso(), updated_at: nowIso() };
+    doc_date: date, owner_id: s.user.user_id, owner_name: s.label, status: 'active', void_reason: '',
+    created_at: nowTh(), updated_at: nowTh() };
   appendRow('Docs', row);
   return docView(row, s);
 };
@@ -352,7 +362,7 @@ API.api_createDoc = function (token, data) {
 API.api_updateDoc = function (token, key, patch) {
   var s = requireSession(token);
   var d = requireDoc(key); requireEditable(s, d);
-  var up = { updated_at: nowIso() };
+  var up = { updated_at: nowTh() };
   if (patch && patch.title != null) up.title = String(patch.title).trim();
   if (patch && patch.to != null) up.to_name = String(patch.to).trim();
   if (patch && patch.date != null) up.doc_date = String(patch.date);
@@ -365,7 +375,7 @@ API.api_voidDoc = function (token, key, reason) {
   var d = requireDoc(key);
   if (!can(s, 'void')) throw new Error('ไม่มีสิทธิ์ยกเลิกเลข');
   if (d.status !== 'active') throw new Error('เอกสารนี้ถูกยกเลิกไปแล้ว');
-  updateRow('Docs', { doc_key: key }, { status: 'void', void_reason: String(reason || ''), updated_at: nowIso() });
+  updateRow('Docs', { doc_key: key }, { status: 'void', void_reason: String(reason || ''), updated_at: nowTh() });
   return docView(findRow('Docs', { doc_key: key }), s);
 };
 
@@ -374,14 +384,14 @@ API.api_uploadFile = function (token, key, kind, filename, b64) {
   var s = requireSession(token);
   var d = requireDoc(key); requireEditable(s, d);
   if (kind !== 'word' && kind !== 'pdf') throw new Error('ประเภทไฟล์ไม่ถูกต้อง');
-  replaceCurrentFile(d, kind, null, filename, b64, s.user.name);
+  replaceCurrentFile(d, kind, null, filename, b64, s.label);
   return docView(findRow('Docs', { doc_key: key }), s);
 };
 API.api_removeFile = function (token, key, kind) {
   var s = requireSession(token);
   var d = requireDoc(key); requireEditable(s, d);
   markFileRemoved(d.doc_key, kind, null);
-  updateRow('Docs', { doc_key: key }, { updated_at: nowIso() });
+  updateRow('Docs', { doc_key: key }, { updated_at: nowTh() });
   return docView(findRow('Docs', { doc_key: key }), s);
 };
 
@@ -395,8 +405,8 @@ API.api_addEnclosure = function (token, key, label, filename, b64) {
   var no = existing.length ? Math.max.apply(null, existing.map(function (e) { return Number(e.no); })) + 1 : 1;
   var encl_id = Utilities.getUuid();
   appendRow('Enclosures', { encl_id: encl_id, doc_key: key, no: String(no), label: String(label || '').trim() || 'สิ่งที่ส่งมาด้วย', status: 'active' });
-  if (filename && b64) replaceCurrentFile(d, '', encl_id, filename, b64, s.user.name);
-  updateRow('Docs', { doc_key: key }, { updated_at: nowIso() });
+  if (filename && b64) replaceCurrentFile(d, '', encl_id, filename, b64, s.label);
+  updateRow('Docs', { doc_key: key }, { updated_at: nowTh() });
   return docView(findRow('Docs', { doc_key: key }), s);
 };
 API.api_updateEnclosure = function (token, key, enclId, label) {
@@ -410,14 +420,14 @@ API.api_removeEnclosure = function (token, key, enclId) {
   var d = requireDoc(key); requireEditable(s, d);
   updateRow('Enclosures', { encl_id: enclId }, { status: 'removed' });
   markFileRemoved(key, '', enclId);
-  updateRow('Docs', { doc_key: key }, { updated_at: nowIso() });
+  updateRow('Docs', { doc_key: key }, { updated_at: nowTh() });
   return docView(findRow('Docs', { doc_key: key }), s);
 };
 API.api_replaceEnclosureFile = function (token, key, enclId, filename, b64) {
   var s = requireSession(token);
   var d = requireDoc(key); requireEditable(s, d);
-  replaceCurrentFile(d, '', enclId, filename, b64, s.user.name);
-  updateRow('Docs', { doc_key: key }, { updated_at: nowIso() });
+  replaceCurrentFile(d, '', enclId, filename, b64, s.label);
+  updateRow('Docs', { doc_key: key }, { updated_at: nowTh() });
   return docView(findRow('Docs', { doc_key: key }), s);
 };
 
@@ -456,7 +466,7 @@ function replaceCurrentFile(doc, kind, enclId, filename, b64, uploadedBy) {
   appendRow('Files', {
     file_id: Utilities.getUuid(), doc_key: doc.doc_key, kind: kind || '', encl_id: enclId || '', version: String(version),
     status: 'current', filename: filename, mime: mime, size: String(bytes.length), drive_file_id: driveFile.getId(),
-    uploaded_by: uploadedBy, uploaded_at: nowIso()
+    uploaded_by: uploadedBy, uploaded_at: nowTh()
   });
 }
 function markFileRemoved(docKey, kind, enclId) {
@@ -488,7 +498,7 @@ API.api_listUsers = function (token) {
     var devices = rowsWhere('Sessions', { user_id: u.user_id, revoked: 'no' }).filter(function (r) { return !isExpired(r.expires_at); }).length;
     var line = !!findRow('LineLinks', { user_id: u.user_id, status: 'active' });
     return {
-      user_id: u.user_id, name: u.name, role: u.role, status: u.status, valid_until: u.valid_until || '',
+      user_id: u.user_id, name: u.name, role: u.role, status: u.status, valid_until: dateOnly(u.valid_until),
       perms: String(u.perms || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean),
       emails: emails, devices: devices, line: line
     };
@@ -508,7 +518,7 @@ API.api_saveUser = function (token, data) {
   if (!userId) {
     userId = Utilities.getUuid();
     appendRow('Users', { user_id: userId, name: data.name, role: data.role || 'teacher', status: data.status || 'active',
-      valid_until: data.valid_until || '', perms: perms, created_at: nowIso() });
+      valid_until: data.valid_until || '', perms: perms, created_at: nowTh() });
   } else {
     if (!findRow('Users', { user_id: userId })) throw new Error('ไม่พบผู้ใช้นี้');
     updateRow('Users', { user_id: userId }, { name: data.name, role: data.role, status: data.status,
@@ -516,7 +526,7 @@ API.api_saveUser = function (token, data) {
   }
   deleteRows('Emails', { user_id: userId });
   emails.forEach(function (e) {
-    appendRow('Emails', { email: e, user_id: userId, by: 'admin', added_at: nowIso() });
+    appendRow('Emails', { email: e, user_id: userId, by: 'admin', added_at: nowTh() });
   });
   return { user_id: userId };
 };
@@ -546,7 +556,7 @@ API.api_exportCsv = function (token, year) {
   var rows = rowsWhere('Docs', { year_be: y }).sort(function (a, b) { return Number(a.seq) - Number(b.seq); });
   var lines = ['เลขที่,ชื่อเรื่อง,เรียน,วันที่,ผู้บันทึก,สถานะ,เหตุผลยกเลิก'];
   rows.forEach(function (d) {
-    lines.push([d.doc_no, d.title, d.to_name, d.doc_date, d.owner_name, d.status === 'void' ? 'ยกเลิก' : 'ใช้งาน', d.void_reason || '']
+    lines.push([d.doc_no, d.title, d.to_name, dateOnly(d.doc_date), d.owner_name, d.status === 'void' ? 'ยกเลิก' : 'ใช้งาน', d.void_reason || '']
       .map(csvCell).join(','));
   });
   return { text: lines.join('\r\n'), name: 'sarabun-' + y + '.csv' };
@@ -587,7 +597,7 @@ API.api_addEmailRequest = function (token, email) {
   var code = ('' + Math.floor(100000 + Math.random() * 900000));
   deleteRows('Otp', { email: em, purpose: 'addemail' });
   appendRow('Otp', { email: em, purpose: 'addemail', code_hash: sha256(code), target_user_id: s.user.user_id,
-    expires_at: nowIso(OTP_MINUTES * 60000), attempts: '0', created_at: nowIso() });
+    expires_at: nowIso(OTP_MINUTES * 60000), attempts: '0', created_at: nowTh() });
   MailApp.sendEmail(em, 'รหัสยืนยันการเพิ่มอีเมล (สารบรรณออนไลน์)',
     'รหัสของคุณคือ ' + code + ' (ใช้ได้ภายใน ' + OTP_MINUTES + ' นาที)');
   return {};
@@ -604,7 +614,7 @@ API.api_addEmailVerify = function (token, email, code) {
   }
   deleteRows('Otp', { email: em, purpose: 'addemail' });
   if (findRow('Emails', { email: em })) throw new Error('อีเมลนี้ถูกใช้แล้ว');
-  appendRow('Emails', { email: em, user_id: s.user.user_id, by: 'self', added_at: nowIso() });
+  appendRow('Emails', { email: em, user_id: s.user.user_id, by: 'self', added_at: nowTh() });
   return accountView(s.user.user_id);
 };
 
@@ -639,17 +649,23 @@ function headerOf(name) { return SHEETS[name]; }
 function allRows(name) {
   if (ROW_CACHE[name]) return ROW_CACHE[name];
   var sh = sheetFor(name), vals = sh.getDataRange().getValues();
-  var header = vals[0], out = [];
+  var header = SHEETS[name], out = [];
+  var tz = ss().getSpreadsheetTimeZone();
+  // a newer version of this script may have added columns at the end — add the header cells once
+  if (vals[0].length < header.length || vals[0][header.length - 1] !== header[header.length - 1]) {
+    sh.getRange(1, 1, 1, header.length).setValues([header]);
+  }
   for (var r = 1; r < vals.length; r++) {
     var obj = {}; var blank = true;
     for (var c = 0; c < header.length; c++) {
       var v = vals[r][c];
+      if (v == null) v = ''; // column added after this row was written
       if (v !== '' && v != null) blank = false;
       // Sheets sometimes auto-converts a plain "YYYY-MM-DD" or ISO datetime string we wrote into a
       // real Date cell. Re-render with both date and time so either a date-only field (first 10
       // chars) or a full timestamp (chars 11-16 = "HH:mm", used by the frontend's thTime()) still
       // comes back in the shape the frontend expects.
-      obj[header[c]] = v instanceof Date ? Utilities.formatDate(v, 'Asia/Bangkok', "yyyy-MM-dd'T'HH:mm:ss") : String(v);
+      obj[header[c]] = v instanceof Date ? Utilities.formatDate(v, tz, "yyyy-MM-dd'T'HH:mm:ss") : String(v);
     }
     obj.__row = r + 1;
     if (!blank) out.push(obj);
@@ -701,14 +717,17 @@ function cfg(key) {
 // ===================================================================
 // misc utils
 // ===================================================================
+// local Thai clock time, for anything the page shows (created/updated/uploaded/last used)
+function nowTh() { return Utilities.formatDate(new Date(), 'Asia/Bangkok', "yyyy-MM-dd'T'HH:mm:ss"); }
+function parseTh(v) { return new Date(String(v || '').slice(0, 19) + '+07:00').getTime(); }
 function nowIso(plusMs) { return new Date(Date.now() + (plusMs || 0)).toISOString(); }
 function isExpired(iso) { return !iso || new Date(iso).getTime() < Date.now(); }
+function dateOnly(v) { return String(v || '').slice(0, 10); }
 function todayIso() { return Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd'); }
 function gregorianToBe(iso) {
   var y = Number(String(iso).slice(0, 4));
   return (y || new Date().getFullYear()) + 543;
 }
-function pad3(n) { n = String(n); return n.length >= 3 ? n : ('000' + n).slice(-3); }
 function sha256(str) {
   var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, str, Utilities.Charset.UTF_8);
   return bytes.map(function (b) { return ('0' + (b & 0xFF).toString(16)).slice(-2); }).join('');
@@ -756,8 +775,8 @@ function setupSheetsAndConfig() {
   // seed one admin user so you're never locked out — EDIT THE EMAIL BELOW FIRST
   if (!allRows('Users').length) {
     var adminId = Utilities.getUuid();
-    appendRow('Users', { user_id: adminId, name: 'ผู้ดูแลระบบ', role: 'admin', status: 'active', valid_until: '', perms: '', created_at: nowIso() });
-    appendRow('Emails', { email: 'CHANGE-ME@g.cmru.ac.th', user_id: adminId, by: 'admin', added_at: nowIso() });
+    appendRow('Users', { user_id: adminId, name: 'ผู้ดูแลระบบ', role: 'admin', status: 'active', valid_until: '', perms: '', created_at: nowTh() });
+    appendRow('Emails', { email: 'CHANGE-ME@g.cmru.ac.th', user_id: adminId, by: 'admin', added_at: nowTh() });
     Logger.log('Seeded an admin user with placeholder email CHANGE-ME@g.cmru.ac.th — edit the Emails sheet now.');
   }
   Logger.log('Sheets ready and Script Properties set. Now Deploy as a Web App. See SETUP.md.');

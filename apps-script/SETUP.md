@@ -51,10 +51,16 @@ and replace `CHANGE-ME@g.cmru.ac.th` with a real email address you control
 LINE, since LINE isn't linked yet).
 
 Check `Config` and adjust if needed: `year_be` (current Buddhist year),
-`max_mb`, `max_encl`, `doc_prefix` (put in front of the running number,
-e.g. `ศศ` → `ศศ001/2569` — leave blank for a plain `001/2569`),
-`email_domain` (used to validate the self-registration email in
-`index.html`).
+`max_mb`, `max_encl`, `email_domain` (used to validate the
+self-registration email in `index.html`, and stripped from login emails
+when showing who saved a document).
+
+**Document numbers** are `อว 0612.05.07/` + a running number
+(`อว 0612.05.07/1`, `/2`, …), set by `DOC_NO_PREFIX` near the top of
+`Code.gs`. The running number restarts at 1 for each Buddhist year; the
+current count is the `seq_<year>` row in `Config` (e.g. `seq_2569`). To
+continue from an existing paper register, set that row's value to the
+last number already used — the next document gets that number + 1.
 
 ## 3. Deploy as a Web App
 
@@ -88,10 +94,6 @@ the person first from the app's "ผู้ใช้" (Users) tab, or directly in
 Because the real backend's source was never available, several behaviours
 were inferred from the UI rather than confirmed. Known soft spots:
 
-- **Document numbering format** — guessed as `{prefix}{seq:03d}/{ปีพ.ศ.}`
-  (e.g. `014/2569`). The real department format (letters, zero-padding,
-  separators) may differ — check with whoever used the original system
-  and adjust `API.api_createDoc` / `cfg('doc_prefix')` if so.
 - **Who can edit a document** — assumed: the document's owner, anyone with
   the `edit_all` permission, `admin`, or `head` role. The real rules might
   be stricter or looser.
