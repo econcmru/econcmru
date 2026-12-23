@@ -18,6 +18,8 @@
 // into Script Properties for you, so there is no separate manual step.
 // ===================================================================
 var LINE_LOGIN_CHANNEL_ID = '2013226435';
+var WEB_URL = 'https://econcmru.github.io/econcmru/app.html'; // web login link put in emails
+var MAX_PENDING_REGISTRATIONS = 100; // public register form: stop flooding the admin list / mailbox
 var LIFF_URL = 'https://liff.line.me/2013226435-LtbWKnGe'; // link put in the approval email (your LIFF ID)
 var FILES_FOLDER_ID = '1_4ZrIeiRtwAHeNseimPbH7-MJEENzsa9';
 // Leave this blank if this script was created from inside the Sheet itself
@@ -42,6 +44,7 @@ var SHEETS = {
   Config:     ['key', 'value'],
   Users:      ['user_id', 'name', 'role', 'status', 'valid_until', 'perms', 'created_at', 'display_name'],
   Emails:     ['email', 'user_id', 'by', 'added_at'],
+  Registrations: ['email', 'name', 'status', 'requested_at', 'updated_at', 'user_id'],
   LineLinks:  ['line_user_id', 'line_name', 'email', 'user_id', 'status', 'requested_at', 'updated_at'],
   Sessions:   ['sid', 'user_id', 'token_hash', 'device', 'created_at', 'last_used', 'expires_at', 'revoked', 'email'],
   Otp:        ['email', 'purpose', 'code_hash', 'target_user_id', 'expires_at', 'attempts', 'created_at'],
@@ -603,6 +606,70 @@ API.api_rejectLine = function (token, lineUserId) {
   var rj = findRow('LineLinks', { line_user_id: lineUserId });
   updateRow('LineLinks', { line_user_id: lineUserId }, { status: 'rejected', updated_at: nowTh() });
   notifyRequester(String((rj && rj.email) || '').toLowerCase(), false);
+  return { ok: true };
+};
+// ---- self-registration from the web login page (no LINE needed; LINE can be linked later) ----
+API.api_webRegister = function (email, name) {
+  var em = String(email || '').trim().toLowerCase();
+  var nm = String(name || '').replace(/\s+/g, ' ').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em) || em.length > 120) throw new Error('รูปแบบอีเมลไม่ถูกต้อง');
+  if (nm.length < 2 || nm.length > 100) throw new Error('กรุณากรอกชื่อ-นามสกุล');
+  if (findRow('Emails', { email: em })) throw new Error('อีเมลนี้ลงทะเบียนไว้แล้ว กลับไปกด "ส่งรหัส OTP" เพื่อเข้าสู่ระบบได้เลย');
+  var cur = findRow('Registrations', { email: em });
+  if (cur && cur.status === 'pending') {
+    updateRow('Registrations', { email: em }, { name: nm, updated_at: nowTh() });
+    return { status: 'pending' };
+  }
+  if (!cur && rowsWhere('Registrations', { status: 'pending' }).length >= MAX_PENDING_REGISTRATIONS) {
+    throw new Error('ขณะนี้มีคำขอรออยู่จำนวนมาก กรุณาติดต่อเจ้าหน้าที่ภาควิชา');
+  }
+  if (cur) updateRow('Registrations', { email: em }, { name: nm, status: 'pending', updated_at: nowTh() });
+  else appendRow('Registrations', { email: em, name: nm, status: 'pending', requested_at: nowTh(), updated_at: nowTh(), user_id: '' });
+  notifyAdmins('มีผู้ขอลงทะเบียนใช้งานสารบรรณใหม่ — ' + nm,
+    nm + ' (' + em + ') ขอลงทะเบียนใช้งาน\nเข้าแอป แท็บ ผู้ใช้ > คำขอสมัครใช้งาน เพื่ออนุมัติ\n' + WEB_URL);
+  return { status: 'pending' };
+};
+API.api_listRegistrations = function (token) {
+  var s = requireSession(token);
+  requireManager(s);
+  return rowsWhere('Registrations', { status: 'pending' }).map(function (r) {
+    return { email: r.email, name: r.name, requested_at: r.requested_at };
+  });
+};
+API.api_approveRegistration = function (token, email, data) {
+  var s = requireSession(token);
+  requireManager(s);
+  var em = String(email || '').toLowerCase();
+  var reg = findRow('Registrations', { email: em });
+  if (!reg) throw new Error('ไม่พบคำขอนี้');
+  var userId = '';
+  var have = findRow('Emails', { email: em });
+  if (have) {
+    userId = have.user_id; // someone added this email meanwhile: just close the request
+  } else {
+    var role = String((data && data.role) || 'teacher');
+    if (['teacher', 'adjunct', 'staff', 'head', 'admin'].indexOf(role) < 0) role = 'teacher';
+    if (role === 'admin') requireAdmin(s);
+    var name = String((data && data.name) || '').replace(/\s+/g, ' ').trim() || reg.name;
+    userId = Utilities.getUuid(); // auto-generated user id
+    appendRow('Users', { user_id: userId, name: name, display_name: name, role: role, status: 'active', valid_until: '', perms: '', created_at: nowTh() });
+    appendRow('Emails', { email: em, user_id: userId, by: 'register', added_at: nowTh() });
+  }
+  updateRow('Registrations', { email: em }, { status: 'approved', user_id: userId, updated_at: nowTh() });
+  try {
+    MailApp.sendEmail(em, 'อนุมัติแล้ว — เข้าใช้สารบรรณออนไลน์ได้เลย',
+      'คำขอลงทะเบียนใช้งานสารบรรณออนไลน์ของคุณได้รับการอนุมัติแล้ว\n\nเข้าสู่ระบบด้วยอีเมลนี้ที่\n' + WEB_URL +
+      '\nแล้วกด "ส่งรหัส OTP"\n\nหากต้องการเข้าผ่าน LINE ให้เปิดเมนูสารบรรณใน LINE แล้วลงทะเบียนด้วยอีเมลเดียวกัน');
+  } catch (e) { /* never undo the approval because mail failed */ }
+  return { ok: true };
+};
+API.api_rejectRegistration = function (token, email) {
+  var s = requireSession(token);
+  requireManager(s);
+  var em = String(email || '').toLowerCase();
+  if (!findRow('Registrations', { email: em })) throw new Error('ไม่พบคำขอนี้');
+  updateRow('Registrations', { email: em }, { status: 'rejected', updated_at: nowTh() });
+  try { MailApp.sendEmail(em, 'คำขอลงทะเบียนไม่ได้รับอนุมัติ — สารบรรณออนไลน์', 'คำขอลงทะเบียนใช้งานสารบรรณออนไลน์ของคุณไม่ได้รับอนุมัติ\nกรุณาติดต่อเจ้าหน้าที่ภาควิชา'); } catch (e) { /* ignore */ }
   return { ok: true };
 };
 API.api_saveUser = function (token, data) {

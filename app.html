@@ -235,6 +235,7 @@ var S = { token: null, me: null, cfg: { max_mb: 10 }, docs: [], year: null, year
 var ROLE_LABEL = { admin: 'ผู้ดูแลระบบ (admin)', head: 'หัวหน้าภาควิชา', staff: 'เจ้าหน้าที่', teacher: 'อาจารย์', adjunct: 'อาจารย์พิเศษ' };
 var PERM_LABEL = { edit_all: 'แก้ไขทุกฉบับ', void: 'ยกเลิกเลข', export: 'ส่งออก CSV' };
 function can(p) { return !!(S.me && (S.me.isAdmin || (S.me.perms || []).indexOf(p) >= 0)); }
+var EMAIL_DOMAIN = (window.EDOC_CONFIG && window.EDOC_CONFIG.EMAIL_DOMAIN) || 'g.cmru.ac.th';
 var L = { step: 1, email: '', minutes: 10, busy: false };
 
 // ---------- helpers ----------
@@ -402,7 +403,22 @@ function renderLogin() {
     '<form id="f1" autocomplete="on">' +
     field('อีเมลที่ลงทะเบียนไว้', '<input class="in" type="email" name="email" autocomplete="email" inputmode="email" required placeholder="name@gmail.com หรือ name@g.cmru.ac.th">') +
     '<button class="btn" id="go">ส่งรหัส OTP</button>' +
-    '<p class="hint" style="margin-top:12px;text-align:center">ใช้ได้ทั้ง Gmail ส่วนตัวและอีเมล @g.cmru.ac.th<br>ที่เจ้าหน้าที่ลงทะเบียนไว้ให้</p></form>';
+    '<p class="hint" style="margin-top:12px;text-align:center">ใช้ได้ทั้ง Gmail ส่วนตัวและอีเมล @g.cmru.ac.th<br>ที่เจ้าหน้าที่ลงทะเบียนไว้ให้</p></form>' +
+    '<div class="hbar" style="margin:16px auto"></div>' +
+    '<p class="hint" style="text-align:center;margin-bottom:8px">ยังไม่เคยลงทะเบียน?</p>' +
+    '<button type="button" class="btn ghost" id="toReg">ลงทะเบียนขอใช้งาน</button>';
+  var stepReg =
+    '<form id="fr" autocomplete="on">' +
+    '<p class="hint" style="text-align:center;margin-bottom:12px">กรอกข้อมูลเพื่อขอใช้งาน เมื่อผู้ดูแลอนุมัติแล้วจะมีอีเมลแจ้ง<br>จากนั้นเข้าสู่ระบบด้วยรหัส OTP (เชื่อม LINE ภายหลังได้)</p>' +
+    field('ชื่อ-นามสกุล (ชื่อทางการที่จะแสดงในเอกสาร)', '<input class="in" name="rname" maxlength="100" autocomplete="name" required placeholder="เช่น อ.กานต์ ทองดี">') +
+    field('อีเมล', '<input class="in" name="remail" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="email" maxlength="120" required placeholder="kanta.th หรือ name@gmail.com">') +
+    '<p class="hint" style="margin:-4px 0 8px">พิมพ์เฉพาะชื่อผู้ใช้ ระบบจะเติม @' + EMAIL_DOMAIN + ' ให้ หรือพิมพ์อีเมลเต็ม (เช่น Gmail) ก็ได้</p>' +
+    '<button class="btn" id="go">ส่งคำขอ</button>' +
+    '<div class="row"><button type="button" id="backReg">กลับไปหน้าเข้าสู่ระบบ</button></div></form>';
+  var stepDone =
+    '<div style="text-align:center"><div style="font-size:42px">✅</div><h2 style="margin:8px 0">ส่งคำขอแล้ว</h2>' +
+    '<p class="hint">ผู้ดูแลจะตรวจสอบและอนุมัติ เมื่ออนุมัติแล้วจะมีอีเมลแจ้งไปที่<br><b id="regem"></b></p>' +
+    '<button type="button" class="btn ghost" id="backDone" style="margin-top:14px">กลับไปหน้าเข้าสู่ระบบ</button></div>';
   var step2 =
     '<form id="f2" autocomplete="off">' +
     '<p class="hint" style="text-align:center;margin-bottom:12px">ส่งรหัส 6 หลักไปที่<br><b id="em"></b><br>รหัสใช้ได้ ' + L.minutes + ' นาที</p>' +
@@ -413,10 +429,27 @@ function renderLogin() {
 
   $('#app').innerHTML = '<div class="login"><div class="login-card">' + LOGO(56) +
     '<h1>ระบบสารบรรณออนไลน์</h1><p class="muted">ภาควิชาเศรษฐศาสตร์ คณะวิทยาการจัดการ<br>มหาวิทยาลัยราชภัฏเชียงใหม่</p><div class="hbar"></div>' +
-    (L.step === 1 ? step1 : step2) + '</div></div>';
+    (L.step === 'reg' ? stepReg : L.step === 'done' ? stepDone : L.step === 1 ? step1 : step2) + '</div></div>';
 
-  if (L.step === 1) {
+  if (L.step === 'reg') {
+    var fr = $('#fr');
+    fr.onsubmit = function (e) {
+      e.preventDefault();
+      var raw = fr.remail.value.trim().toLowerCase();
+      var em = raw.indexOf('@') >= 0 ? raw : raw + '@' + EMAIL_DOMAIN;
+      var btn = $('#go'); btn.disabled = true; btn.textContent = 'กำลังส่ง…';
+      api('api_webRegister', em, fr.rname.value).then(function () {
+        L.step = 'done'; L.email = em; renderLogin();
+      }).catch(function (err) { toast(msg(err), true); btn.disabled = false; btn.textContent = 'ส่งคำขอ'; });
+    };
+    $('#backReg').onclick = function () { L.step = 1; renderLogin(); };
+    setTimeout(function () { fr.rname.focus(); }, 50);
+  } else if (L.step === 'done') {
+    $('#regem').textContent = L.email;
+    $('#backDone').onclick = function () { L.step = 1; renderLogin(); };
+  } else if (L.step === 1) {
     var f1 = $('#f1');
+    $('#toReg').onclick = function () { L.step = 'reg'; renderLogin(); };
     f1.email.value = L.email;
     f1.onsubmit = function (e) { e.preventDefault(); sendOtp(f1.email.value); };
     setTimeout(function () { f1.email.focus(); }, 50);
@@ -826,13 +859,47 @@ function openDoc(key) {
 // ===================================================================
 function renderUsers() {
   $('#main').innerHTML = '<div class="bar-row"><div><div class="h"><h2>ผู้ใช้งานระบบ</h2></div><div class="hbar" style="margin-top:0"></div></div>' +
-    '<div style="flex:1"></div><button class="cta" id="addU"><span class="plus">+</span> เพิ่มผู้ใช้</button></div><div id="req"></div><div class="list" id="ul"><div class="empty-state">กำลังโหลด…</div></div>';
+    '<div style="flex:1"></div><button class="cta" id="addU"><span class="plus">+</span> เพิ่มผู้ใช้</button></div><div id="req"></div><div id="reg"></div><div class="list" id="ul"><div class="empty-state">กำลังโหลด…</div></div>';
   $('#addU').onclick = function () { openUser(null); };
   call('api_listUsers').then(function (list) {
     S.users = list;
     drawUsers();
   }).catch(function (e) { toast(msg(e), true); });
-  loadRequests();
+  loadRequests(); loadRegistrations();
+}
+function loadRegistrations() {
+  call('api_listRegistrations').then(drawRegistrations).catch(function (e) { toast(msg(e), true); });
+}
+function drawRegistrations(list) {
+  var box = $('#reg');
+  if (!box) return;
+  if (!list.length) { box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="sect" style="margin:6px 0 14px"><h4>คำขอสมัครใช้งาน (' + list.length + ')</h4><div class="list" id="rg"></div></div>';
+  var rg = $('#rg', box);
+  list.forEach(function (r) {
+    var c = document.createElement('article'); c.className = 'card';
+    c.innerHTML = '<div class="doc-top"><b class="n"></b><span class="chip">สมัครใหม่</span></div><div class="meta e"></div>' +
+      '<div class="two" style="margin-top:10px">' + field('ชื่อผู้ใช้ (ชื่อทางการ)', '<input class="in nm" maxlength="100">') +
+      field('บทบาท', '<select class="in rs"><option value="teacher">อาจารย์</option><option value="adjunct">อาจารย์พิเศษ</option><option value="staff">เจ้าหน้าที่</option><option value="head">หัวหน้าภาควิชา</option>' + (S.me.isAdmin ? '<option value="admin">ผู้ดูแลระบบ (admin)</option>' : '') + '</select>') +
+      '</div><div class="acts" style="margin-top:8px"><button type="button" class="btn danger small rj">ปฏิเสธ</button><button type="button" class="btn small ap">อนุมัติ</button></div>';
+    $('.n', c).textContent = r.name;
+    $('.e', c).textContent = 'อีเมล: ' + r.email;
+    $('.nm', c).value = r.name;
+    $('.ap', c).onclick = function () {
+      var b = this; b.disabled = true;
+      call('api_approveRegistration', r.email, { name: $('.nm', c).value, role: $('.rs', c).value })
+        .then(function () { toast('อนุมัติแล้ว'); renderUsers(); })
+        .catch(function (e) { toast(msg(e), true); b.disabled = false; });
+    };
+    $('.rj', c).onclick = function () {
+      confirmBox('ปฏิเสธคำขอ', 'ปฏิเสธคำขอของ ' + r.name + '?', 'ปฏิเสธ').then(function (ok) {
+        if (!ok) return;
+        call('api_rejectRegistration', r.email).then(function () { toast('ปฏิเสธแล้ว'); loadRegistrations(); })
+          .catch(function (e) { toast(msg(e), true); });
+      });
+    };
+    rg.appendChild(c);
+  });
 }
 function loadRequests() {
   call('api_listLineRequests').then(drawRequests).catch(function (e) { toast(msg(e), true); });
