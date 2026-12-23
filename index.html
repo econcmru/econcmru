@@ -39,7 +39,7 @@ input:focus{outline:2px solid var(--blue);border-color:var(--blue)}
 </div>
 <meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
 <script src="config.js"></script>
-<script>var APP_BUILD = '20261216c'; // bump on each release so LINE's in-app browser (which caches hard) loads the new app.html</script>
+<script>var APP_BUILD = '20261223a'; // bump on each release so LINE's in-app browser (which caches hard) loads the new app.html</script>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script>
 (function () {
@@ -80,6 +80,13 @@ function fail(e) {
   show('⚠️', 'เชื่อมต่อไม่สำเร็จ', [String((e && e.message) || e), 'กรุณาลองอีกครั้ง หรือเปิดสารบรรณจากลิงก์เว็บของภาควิชา'], [{ text: 'ลองอีกครั้ง', fn: retry }]);
 }
 
+function triedLogin() {
+  try {
+    var last = Number(sessionStorage.getItem('line_relogin') || 0);
+    sessionStorage.setItem('line_relogin', String(Date.now()));
+    return Date.now() - last < 60000;
+  } catch (e) { return true; }
+}
 function enter(idToken, again) {
   return post({ action: 'lineEnter', idToken: idToken }).then(function (r) {
     if (r.status === 'ok') {
@@ -87,12 +94,14 @@ function enter(idToken, again) {
       location.replace('app.html?v=' + APP_BUILD + '&t=' + encodeURIComponent(r.ticket));
     } else if (r.status === 'none') register(idToken);
     else if (r.status === 'pending') show('⏳', 'รอผู้ดูแลอนุมัติ', ['ส่งคำขอด้วยอีเมล ' + (r.email || '') + ' แล้ว', 'เมื่ออนุมัติแล้วจะมีอีเมลแจ้งไปที่อีเมลของคุณ จากนั้นเปิดเมนูสารบรรณใหม่อีกครั้ง'], [{ text: 'ตรวจสอบอีกครั้ง', fn: retry }]);
-    else if (r.status === 'rejected') show('🚫', 'บัญชีนี้ยังใช้ไม่ได้', ['คำขอไม่ได้รับอนุมัติ หรือถูกระงับสิทธิ์', 'กรุณาติดต่อเจ้าหน้าที่ภาควิชา']);
+    else if (r.status === 'rejected') show('🚫', 'บัญชีนี้ยังใช้ไม่ได้', ['คำขอไม่ได้รับอนุมัติ หรือถูกระงับสิทธิ์', 'กรุณาติดต่อเจ้าหน้าที่ภาควิชา'],
+      r.canRetry ? [{ text: 'ส่งคำขอใหม่ (เช่น พิมพ์อีเมลผิด)', fn: function () { register(idToken); } }] : []);
     else if (r.status === 'disabled') show('🔧', 'ปิดการใช้งานผ่าน LINE ชั่วคราว', ['กรุณาเข้าผ่านลิงก์เว็บของภาควิชาด้วยอีเมลและรหัส OTP']);
     else throw new Error('ไม่รู้จักสถานะ');
   }).catch(function (e) {
     // ID token หมดอายุ: ล็อกอิน LINE ใหม่หนึ่งครั้ง
-    if (!again && /ยืนยันตัวตนกับ LINE/.test(e.message || '')) { liff.logout(); liff.login({ redirectUri: location.href }); return; }
+    // (จำเวลาไว้ ถ้าเพิ่งทำไปไม่ถึง 1 นาทีแล้วยังไม่ผ่าน ให้แสดงข้อผิดพลาดแทนการวนล็อกอินไม่รู้จบ)
+    if (!again && /ยืนยันตัวตนกับ LINE/.test(e.message || '') && !triedLogin()) { liff.logout(); liff.login({ redirectUri: location.href.split('?')[0] }); return; }
     fail(e);
   });
 }

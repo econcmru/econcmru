@@ -327,7 +327,9 @@ function call(name) {
 }
 function dropSession(note) {
   ls.removeItem(KEY); ss.removeItem(KEY);
-  S.token = null; S.me = null; S.users = null; S.docs = [];
+  // nothing of this person's view may carry over to whoever logs in next on this page
+  S.token = null; S.me = null; S.users = null; S.docs = []; S.year = null; S.years = []; S.q = ''; S.mine = false; S.tab = 'docs'; S.askedName = false;
+  docsReq++;
   $$('.ov').forEach(function (o) { o.remove(); });
   document.body.classList.remove('lock');
   L = { step: 1, email: L.email, minutes: 10, busy: false };
@@ -507,7 +509,7 @@ function renderApp() {
     '<header class="top"><div class="top-in">' + LOGO(34) +
     '<div class="brand"><b>สารบรรณออนไลน์</b><span>ภาควิชาเศรษฐศาสตร์ มรภ.เชียงใหม่</span></div>' +
     '<div class="who"><button class="who-btn" id="whoBtn"></button>' +
-    '<div class="menu hide" id="menu"><div class="info"><b id="mn"></b><span id="mr"></span><br><span id="me"></span><br><span class="muted" style="font-size:11px">เวอร์ชัน 20261216c</span></div>' +
+    '<div class="menu hide" id="menu"><div class="info"><b id="mn"></b><span id="mr"></span><br><span id="me"></span><br><span class="muted" style="font-size:11px">เวอร์ชัน 20261223a</span></div>' +
     '<button id="acc">บัญชีของฉัน</button><button id="lo">ออกจากระบบเครื่องนี้</button><button id="loAll">ออกจากระบบทุกเครื่อง</button></div></div></div></header>' +
     '<nav class="tabs"><div class="tabs-in">' +
     tabs.map(function (t) { return '<button class="tab' + (S.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') +
@@ -537,35 +539,43 @@ function renderMain() {
 // ===================================================================
 // เอกสาร
 // ===================================================================
+var docsReq = 0; // number of the newest list request; answers to older ones are ignored
 function loadDocs(year) {
+  var id = ++docsReq;
+  lastRefresh = Date.now();
   return call('api_listDocs', year || S.year || null).then(function (r) {
+    if (id !== docsReq || !S.me) return;
     S.docs = r.docs; S.year = r.year; S.years = r.years;
     render();
     if (S.me && !S.me.display_name && !S.askedName) { S.askedName = true; openAccount(); }
-  }).catch(function (e) { if (S.me) { render(); toast(msg(e), true); } });
+  }).catch(function (e) { if (id === docsReq && S.me) { render(); toast(msg(e), true); } });
 }
 // ---- auto-refresh: every AUTO_REFRESH_SEC while the page is open and visible, and when you come back to it ----
 var AUTO_REFRESH_SEC = 60;
 var lastRefresh = Date.now(), refreshing = false;
-function autoRefresh(force) {
-  if (!S.me || !S.token || refreshing || document.hidden) return;
-  if (document.querySelector('.ov')) return; // never refresh under an open form
+function busyNow() { // a form is open or someone is typing: leave the screen alone
   var a = document.activeElement;
-  if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return; // or while someone is typing
-  if (!force && Date.now() - lastRefresh < AUTO_REFRESH_SEC * 1000 - 1000) return;
-  if (S.tab === 'users') return;
-  refreshing = true;
+  return document.hidden || !!document.querySelector('.ov') || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+}
+function autoRefresh() {
+  if (!S.me || !S.token || refreshing || S.tab === 'users' || busyNow()) return;
+  refreshing = true; lastRefresh = Date.now();
+  var id = ++docsReq;
   call('api_listDocs', S.year || null).then(function (r) {
-    S.docs = r.docs; S.year = r.year; S.years = r.years; lastRefresh = Date.now();
-    if (!document.querySelector('.ov')) renderMain();
+    // the year was changed, a document was added, or someone logged out while we waited
+    if (id !== docsReq || !S.me) return;
+    S.docs = r.docs; S.years = r.years;
+    if (busyNow()) return; // shown the next time the list is drawn
+    if (S.tab === 'docs') renderList(); else if (S.tab === 'report') renderReport();
   }).catch(function () {}).then(function () { refreshing = false; });
 }
-setInterval(autoRefresh, AUTO_REFRESH_SEC * 1000);
+setInterval(function () { if (Date.now() - lastRefresh >= AUTO_REFRESH_SEC * 1000) autoRefresh(); }, 5000);
 document.addEventListener('visibilitychange', function () {
-  if (!document.hidden && Date.now() - lastRefresh > 15000) autoRefresh(true);
+  if (!document.hidden && Date.now() - lastRefresh > 15000) autoRefresh();
 });
 function getDoc(key) { return S.docs.filter(function (d) { return d.doc_key === key; })[0]; }
 function upsert(doc) {
+  docsReq++; // a list requested before this change is out of date
   var i = S.docs.map(function (d) { return d.doc_key; }).indexOf(doc.doc_key);
   if (i >= 0) S.docs[i] = doc;
   else if (doc.year_be === S.year) S.docs.unshift(doc);
@@ -638,6 +648,7 @@ function enclChip(d) {
   return '<span class="fchip mini" title="สิ่งที่ส่งมาด้วย ' + n + ' รายการ' + (k ? ' · มีไฟล์ ' + k : '') + '"><i>แนบ</i><span class="et"><span class="el">สิ่งที่ส่งมาด้วย </span>' + n + '<span class="ek">' + (k ? ' · มีไฟล์ ' + k : '') + '</span></span></span>';
 }
 function renderList() {
+  if (!$('#list')) return;
   var q = S.q.trim().toLowerCase();
   var rows = S.docs.filter(function (d) {
     if (S.mine && d.owner_id !== S.me.user_id) return false;
@@ -753,7 +764,8 @@ function openNew() {
       created = doc; upsert(doc);
     }).then(function () {
       showDone(m, created, results);
-      renderList();
+      if (created.year_be !== S.year) loadDocs(created.year_be); // dated in another year: open that year's list
+      else renderList();
     }).catch(function (err) {
       toast(msg(err), true); btn.disabled = false; btn.textContent = 'บันทึกและรับเลขที่';
     });
@@ -920,7 +932,7 @@ function drawRequests(list) {
       '</div><div class="acts" style="margin-top:8px"><button type="button" class="btn danger small rj">ปฏิเสธ</button><button type="button" class="btn small ap">อนุมัติ</button></div>';
     $('.n', c).textContent = r.line_name || '(ไม่มีชื่อ LINE)';
     $('.e', c).textContent = 'อีเมลที่ขอ: ' + r.email;
-    if (r.existing_user) $('.ex', c).textContent = 'อีเมลนี้เป็นของ ' + r.existing_user + ' อยู่แล้ว จะเชื่อม LINE เข้ากับบัญชีเดิม';
+    if (r.existing_user) $('.ex', c).textContent = 'อีเมลนี้เป็นของ ' + r.existing_user + ' อยู่แล้ว จะเชื่อม LINE เข้ากับบัญชีเดิม — อนุมัติเฉพาะเมื่อแน่ใจว่าเป็นคนเดียวกัน';
     else $('.nm', c).value = r.line_name || '';
     $('.ap', c).onclick = function () {
       var b = this; b.disabled = true;
@@ -987,8 +999,8 @@ function openUser(u) {
       else { c.disabled = false; if (c.__fixed) c.checked = false; }
       c.__fixed = fixed;
     });
-    $('#permHint', m.body).textContent = r === 'admin' ? 'ผู้ดูแลระบบมีทุกสิทธิ์ และเป็นคนเดียวที่จัดการผู้ใช้ บทบาท อีเมล และอุปกรณ์ได้'
-      : r === 'head' ? 'หัวหน้าภาควิชาแก้ไขทุกฉบับได้เสมอ ติ๊กเพิ่มได้สำหรับยกเลิกเลขและส่งออก CSV'
+    $('#permHint', m.body).textContent = r === 'admin' ? 'ผู้ดูแลระบบมีทุกสิทธิ์ และเป็นคนเดียวที่แก้ไขหรือแต่งตั้งผู้ดูแลระบบได้'
+      : r === 'head' ? 'หัวหน้าภาควิชาแก้ไขทุกฉบับและจัดการผู้ใช้ได้เสมอ ติ๊กเพิ่มได้สำหรับยกเลิกเลขและส่งออก CSV'
       : 'ผู้ใช้ทั่วไปแก้ไขได้เฉพาะเอกสารของตัวเอง ติ๊กเพื่อมอบหมายสิทธิ์เพิ่มให้คนนี้';
   }
   PBOX.forEach(function (c) { c.checked = !!(u && (u.perms || []).indexOf(c.value) >= 0); });

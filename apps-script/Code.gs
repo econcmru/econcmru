@@ -39,6 +39,11 @@ var SESSION_DAYS = 180;           // how long a login stays valid (both "remembe
 var OTP_MINUTES = 10;             // must match the "minutes" the frontend displays
 var TICKET_TTL_MS = 2 * 60 * 1000; // LINE one-time login ticket lifetime
 var OTP_MAX_ATTEMPTS = 5;
+var OTP_RESEND_SECONDS = 60;      // asking again within this time does not send a second mail (the first code still works)
+var OTP_MAX_PER_HOUR = 10;        // codes per email address per hour
+var ADMIN_NOTICES_PER_6H = 12;    // "new request" mails to admins; more requests still show in the app
+var MAIL_RESERVE = 15;            // keep this many of the day's mails for OTP codes; notices stop first
+var UPLOADS_ENABLED = false;      // file upload was removed from the app; true re-opens the old upload calls
 
 var SHEETS = {
   Config:     ['key', 'value'],
@@ -58,7 +63,6 @@ var SHEETS = {
 
 // default Config rows created by setupSheetsAndConfig(); edit the sheet afterwards, not this list
 var DEFAULT_CONFIG = {
-  year_be: String(new Date().getFullYear() + 543),
   max_mb: '10',
   max_encl: '5',
   email_domain: 'g.cmru.ac.th'
@@ -67,23 +71,62 @@ var DEFAULT_CONFIG = {
 // ===================================================================
 // Entry point
 // ===================================================================
+// Calls that only read. Everything else runs one at a time under the script lock: row numbers shift
+// when a row is deleted, so two overlapping writers could otherwise change each other's rows.
+var READ_ONLY = { api_me: 1, api_listDocs: 1, api_listUsers: 1, api_listLineRequests: 1, api_listRegistrations: 1,
+  api_listSessions: 1, api_exportCsv: 1, api_myAccount: 1, api_getFile: 1, api_fileHistory: 1 };
+var LOCKED = false;
+var MAIL_QUEUE = []; // notices, sent after the lock is released so nobody waits for the mail server
+
 function doPost(e) {
   var out;
+  MAIL_QUEUE = [];
   try {
     var body = JSON.parse(e.postData.contents);
-    var data = dispatch(body);
+    var data = (body.action === 'api' && READ_ONLY[body.fn] === 1) ? dispatch(body) : runLocked(body);
     out = { ok: true, data: data };
+    sendQueuedMail();
   } catch (err) {
     out = { ok: false, error: String(err && err.message || err) };
   }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
+function runLocked(body) {
+  // ask LINE before taking the lock, so a slow reply from LINE does not hold everyone up
+  if (body.action === 'lineEnter' || body.action === 'lineRegister') body.line = verifyLineIdToken(body.idToken);
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(30000); } catch (e) { throw new Error('ระบบกำลังมีผู้ใช้งานพร้อมกันจำนวนมาก กรุณาลองอีกครั้ง'); }
+  LOCKED = true;
+  try {
+    var data = dispatch(body);
+    return data;
+  } finally {
+    try { SpreadsheetApp.flush(); } finally { LOCKED = false; lock.releaseLock(); }
+  }
+}
+function queueMail(to, subject, body) { MAIL_QUEUE.push([to, subject, body]); }
+function sendQueuedMail() {
+  MAIL_QUEUE.forEach(function (m) {
+    // a notice that cannot be sent must never undo what was already saved
+    try { if (MailApp.getRemainingDailyQuota() > MAIL_RESERVE) MailApp.sendEmail(m[0], m[1], m[2]); } catch (e) { /* ignore */ }
+  });
+  MAIL_QUEUE = [];
+}
+// counts uses of a key within a time window; false once the limit is passed
+function underLimit(key, max, seconds) {
+  try {
+    var c = CacheService.getScriptCache(), n = Number(c.get(key) || 0);
+    if (n >= max) return false;
+    c.put(key, String(n + 1), seconds);
+  } catch (e) { /* cache unavailable: do not block people */ }
+  return true;
+}
 
 function dispatch(body) {
-  if (body.action === 'lineEnter') return lineEnter(body.idToken);
-  if (body.action === 'lineRegister') return lineRegister(body.idToken, body.email);
+  if (body.action === 'lineEnter') return lineEnter(body.line);
+  if (body.action === 'lineRegister') return lineRegister(body.line, body.email);
   if (body.action === 'api') {
-    var fn = API[body.fn];
+    var fn = Object.prototype.hasOwnProperty.call(API, body.fn) ? API[body.fn] : null;
     if (!fn) throw new Error('ไม่รู้จักคำสั่ง: ' + body.fn);
     return fn.apply(null, body.args || []);
   }
@@ -110,42 +153,43 @@ function verifyLineIdToken(idToken) {
   return { sub: j.sub, name: j.name || '' }; // j.sub = stable LINE user id
 }
 
-function lineEnter(idToken) {
-  var p = verifyLineIdToken(idToken);
+function lineEnter(p) {
   var link = findRow('LineLinks', { line_user_id: p.sub });
   if (!link) return { status: 'none' };
-  link.status = String(link.status || '').trim().toLowerCase(); // tolerate "Active" or a trailing space typed by hand
   if (link.status === 'pending') return { status: 'pending', email: link.email };
-  if (link.status === 'rejected') return { status: 'rejected' };
-  if (link.status === 'disabled') return { status: 'disabled' };
+  if (link.status === 'rejected') return { status: 'rejected', canRetry: true };
   if (link.status !== 'active') return { status: 'disabled' };
 
-  var userId = link.user_id;
-  if (!userId) {
-    // admin flipped LineLinks.status to "active" by hand — resolve the user from the email
-    var em = findRow('Emails', { email: String(link.email || '').toLowerCase() });
-    // marked active by hand but this email has no user yet: treat as waiting, so the admin finishes it with อนุมัติ in the app
-    if (!em) return { status: 'pending', email: link.email };
-    userId = em.user_id;
-    updateRow('LineLinks', { line_user_id: p.sub }, { user_id: userId, updated_at: nowTh() });
-  }
-  var user = findRow('Users', { user_id: userId });
-  if (!user || !isUserUsable(user)) return { status: 'rejected' };
+  var user = linkedUser(link);
+  // active, but the user it points to is gone (or was never made): wait for อนุมัติ in the app
+  if (!user) return { status: 'pending', email: link.email };
+  if (link.user_id !== user.user_id) updateRow('LineLinks', { line_user_id: p.sub }, { user_id: user.user_id, updated_at: nowTh() });
+  var emails = rowsWhere('Emails', { user_id: user.user_id }).map(function (r) { return r.email; });
+  if (!isUserUsable(user) || !emails.length) return { status: 'rejected' };
 
-  var ticket = makeTicket(userId, link.email);
-  return { status: 'ok', name: user.name, ticket: ticket };
+  // the address typed at registration may have been corrected since: use one the user really has
+  var ticket = makeTicket(user.user_id, emails.indexOf(link.email) >= 0 ? link.email : emails[0]);
+  return { status: 'ok', name: String(user.display_name || '').trim() || user.name, ticket: ticket };
+}
+// the user a LINE link belongs to: by user_id, else (user deleted and re-added, or link set by hand) by email
+function linkedUser(link) {
+  return (link.user_id && findRow('Users', { user_id: link.user_id })) || userByEmail(link.email);
+}
+function linkNeedsApproval(link) {
+  return link.status === 'pending' || (link.status === 'active' && !linkedUser(link));
 }
 
-function lineRegister(idToken, email) {
-  var p = verifyLineIdToken(idToken);
+function lineRegister(p, email) {
   var em = String(email || '').trim().toLowerCase();
   var domain = cfg('email_domain');
-  if (!em || em.slice(em.lastIndexOf('@') + 1) !== domain) {
+  if (!validEmail(em) || em.slice(em.lastIndexOf('@') + 1) !== domain) {
     throw new Error('กรุณาใช้อีเมล @' + domain);
   }
   var existing = findRow('LineLinks', { line_user_id: p.sub });
+  if (existing && existing.status === 'active' && linkedUser(existing)) return { status: 'active' };
+  if (existing && existing.status === 'disabled') return { status: 'disabled' };
   if (existing) {
-    updateRow('LineLinks', { line_user_id: p.sub }, { email: em, line_name: p.name, status: 'pending', updated_at: nowTh() });
+    updateRow('LineLinks', { line_user_id: p.sub }, { email: em, line_name: p.name, user_id: '', status: 'pending', updated_at: nowTh() });
   } else {
     appendRow('LineLinks', { line_user_id: p.sub, line_name: p.name, email: em, user_id: '', status: 'pending',
       requested_at: nowTh(), updated_at: nowTh() });
@@ -164,7 +208,7 @@ function notifyRequester(email, approved) {
     ? 'คำขอเชื่อมบัญชี LINE กับสารบรรณออนไลน์ของคุณได้รับการอนุมัติแล้ว\n\nเปิดจากเมนูสารบรรณใน LINE อีกครั้ง หรือเปิดลิงก์นี้ในแอป LINE:\n' + LIFF_URL +
       '\n\n(หากหน้าจอยังค้างที่ "รอผู้ดูแลอนุมัติ" ให้ปิดหน้านั้นแล้วเปิดใหม่)'
     : 'คำขอเชื่อมบัญชี LINE กับสารบรรณออนไลน์ของคุณไม่ได้รับอนุมัติ\nกรุณาติดต่อเจ้าหน้าที่ภาควิชา';
-  try { MailApp.sendEmail(email, subject, body); } catch (e) { /* a mail failure must never undo the approval */ }
+  queueMail(email, subject, body);
 }
 
 // mail every active admin — used to flag new LINE registration requests so nobody has to
@@ -176,7 +220,8 @@ function notifyAdmins(subject, body) {
   });
   var list = Object.keys(emails);
   if (!list.length) return; // no admin email on file yet — nothing to send
-  try { MailApp.sendEmail(list.join(','), subject, body); } catch (e) { /* don't let a mail failure break registration */ }
+  // the register forms are public: cap these so a flood of requests cannot use up the day's mail and block OTP codes
+  if (underLimit('admin_notice', ADMIN_NOTICES_PER_6H, 21600)) queueMail(list.join(','), subject, body);
 }
 
 function makeTicket(userId, email) {
@@ -196,7 +241,7 @@ API.api_ticketLogin = function (ticket, device) {
   var row = findRow('Tickets', { ticket: ticket });
   if (!row || row.used === 'yes' || isExpired(row.expires_at)) throw new Error('ตั๋วเข้าใช้งานหมดอายุ กรุณาเปิดจากเมนู LINE อีกครั้ง');
   updateRow('Tickets', { ticket: ticket }, { used: 'yes' });
-  return startSession(row.user_id, device, row.email);
+  return startSession(row.user_id, 'LINE ' + String(device || '').replace(/^LINE /, ''), row.email);
 };
 
 API.api_requestOtp = function (email) {
@@ -205,14 +250,34 @@ API.api_requestOtp = function (email) {
   if (!row) throw new Error('ไม่พบอีเมลนี้ในระบบ กรุณาติดต่อเจ้าหน้าที่ภาควิชาให้เพิ่มอีเมลนี้ก่อน');
   var user = findRow('Users', { user_id: row.user_id });
   if (!user || !isUserUsable(user)) throw new Error('บัญชีนี้ไม่สามารถใช้งานได้ กรุณาติดต่อเจ้าหน้าที่ภาควิชา');
-  var code = ('' + Math.floor(100000 + Math.random() * 900000));
-  deleteRows('Otp', { email: em, purpose: 'login' });
-  appendRow('Otp', { email: em, purpose: 'login', code_hash: sha256(code), target_user_id: '',
-    expires_at: nowIso(OTP_MINUTES * 60000), attempts: '0', created_at: nowTh() });
-  MailApp.sendEmail(em, 'รหัส OTP เข้าสู่ระบบสารบรรณออนไลน์',
+  // asked again within a minute (double tap, or went back a page): the code already mailed still works
+  if (otpJustSent(em, 'login')) return { minutes: OTP_MINUTES };
+  var code = newOtpCode(em);
+  sendOtpMail(em, 'รหัส OTP เข้าสู่ระบบสารบรรณออนไลน์',
     'รหัสของคุณคือ ' + code + ' (ใช้ได้ภายใน ' + OTP_MINUTES + ' นาที)\nหากไม่ได้ร้องขอ กรุณาเพิกเฉยต่ออีเมลนี้');
+  saveOtp(em, 'login', code, '');
   return { minutes: OTP_MINUTES };
 };
+function otpJustSent(em, purpose) {
+  var o = findRow('Otp', { email: em, purpose: purpose });
+  if (!o || isExpired(o.expires_at) || Date.now() - parseTh(o.created_at) > OTP_RESEND_SECONDS * 1000) return false;
+  if (Number(o.attempts) >= OTP_MAX_ATTEMPTS) throw new Error('ลองผิดหลายครั้งเกินไป กรุณารอ 1 นาทีแล้วขอรหัสใหม่');
+  return true;
+}
+function newOtpCode(em) {
+  if (!underLimit('otp_' + sha256(em), OTP_MAX_PER_HOUR, 3600)) throw new Error('ขอรหัสบ่อยเกินไป กรุณาลองใหม่ในอีก 1 ชั่วโมง');
+  return String(100000 + parseInt(randomHex(12), 16) % 900000);
+}
+// mail first, save after: if the mail cannot be sent the person sees why and can try again at once
+function sendOtpMail(em, subject, body) {
+  try { MailApp.sendEmail(em, subject, body); }
+  catch (e) { throw new Error('ส่งอีเมลไม่สำเร็จ (อาจเกินโควตาอีเมลของวันนี้) กรุณาลองใหม่ภายหลังหรือติดต่อผู้ดูแล'); }
+}
+function saveOtp(em, purpose, code, targetUserId) {
+  deleteWhere('Otp', function (r) { return isExpired(r.expires_at) || (r.email === em && r.purpose === purpose); });
+  appendRow('Otp', { email: em, purpose: purpose, code_hash: sha256(code), target_user_id: targetUserId,
+    expires_at: nowIso(OTP_MINUTES * 60000), attempts: '0', created_at: nowTh() });
+}
 
 API.api_verifyOtp = function (email, code, device) {
   var em = String(email || '').trim().toLowerCase();
@@ -226,7 +291,7 @@ API.api_verifyOtp = function (email, code, device) {
   deleteRows('Otp', { email: em, purpose: 'login' });
   var emRow = findRow('Emails', { email: em });
   if (!emRow) throw new Error('ไม่พบอีเมลนี้ในระบบ');
-  return startSession(emRow.user_id, device, em);
+  return startSession(emRow.user_id, String(device || '').replace(/^(LINE )+/, ''), em);
 };
 
 API.api_me = function (token) {
@@ -260,7 +325,7 @@ function startSession(userId, device, email) {
     return r.revoked === 'yes' || isExpired(r.expires_at) || (fromLine && r.device === device);
   });
   var token = randomHex(48);
-  appendRow('Sessions', { sid: Utilities.getUuid(), user_id: userId, token_hash: sha256(token), device: device || '',
+  appendRow('Sessions', { sid: Utilities.getUuid(), user_id: userId, token_hash: sha256(token), device: String(device || '').slice(0, 80),
     created_at: nowTh(), last_used: nowTh(), expires_at: nowIso(SESSION_DAYS * 86400000), revoked: 'no', email: email || '' });
   return { token: token, user: userView(user), config: configView() };
 }
@@ -273,20 +338,48 @@ function requireSession(token) {
   var user = findRow('Users', { user_id: s.user_id });
   if (!user || !isUserUsable(user)) throw new Error('AUTH_REQUIRED');
   // a remembered device only works while what it logged in with still exists:
-  //  - the login email must still be on this user (delete/move the email -> signed out)
-  //  - a LINE session needs an active LINE link for this user (delete/reject the link -> signed out)
-  if (s.email) {
-    var em = findRow('Emails', { email: String(s.email).toLowerCase() });
-    if (!em || em.user_id !== s.user_id) throw new Error('AUTH_REQUIRED');
-  }
-  if (/^LINE /.test(String(s.device || ''))) {
-    var live = rowsWhere('LineLinks', { user_id: s.user_id }).some(function (l) { return String(l.status || '').trim().toLowerCase() === 'active'; });
-    if (!live) throw new Error('AUTH_REQUIRED');
+  //  - email login: that email must still be on this user (delete/move the email -> signed out)
+  //  - LINE login: the user needs an active LINE link and at least one email. Not one exact email,
+  //    or correcting a mistyped address would lock the person out of LINE.
+  var mine = rowsWhere('Emails', { user_id: s.user_id });
+  if (/^LINE /.test(s.device)) {
+    if (!mine.length || !findRow('LineLinks', { user_id: s.user_id, status: 'active' })) throw new Error('AUTH_REQUIRED');
+  } else if (s.email && !mine.some(function (r) { return r.email === s.email; })) {
+    throw new Error('AUTH_REQUIRED');
   }
   // only write last_used if it's more than 10 minutes old — saves a sheet write on almost every call
   var last = parseTh(s.last_used);
-  if (!last || Date.now() - last > 10 * 60000) updateRow('Sessions', { sid: s.sid }, { last_used: nowTh() });
+  if (!last || Date.now() - last > 10 * 60000) touchSession(s.sid);
   return { sid: s.sid, user: user, label: loginLabel(s.email, user) };
+}
+
+function touchSession(sid) {
+  if (LOCKED) { updateRow('Sessions', { sid: sid }, { last_used: nowTh() }); return; }
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(50)) return; // someone is writing; the next request will record it
+  try {
+    delete ROW_CACHE.Sessions; // rows may have moved since we read them without the lock
+    updateRow('Sessions', { sid: sid }, { last_used: nowTh() });
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+}
+// after someone removes the email this device signed in with, keep the device signed in under another of their emails
+function rebindSession(s) {
+  var row = findRow('Sessions', { sid: s.sid }), mine = rowsWhere('Emails', { user_id: s.user.user_id });
+  if (!row || !row.email || !mine.length || mine.some(function (r) { return r.email === row.email; })) return;
+  updateRow('Sessions', { sid: s.sid }, { email: mine[0].email });
+}
+
+// ---------- emails ----------
+function validEmail(em) { return em.length <= 120 && /^[a-z0-9][a-z0-9._%+-]*@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(em); }
+// the user an email belongs to. An Emails row whose user was deleted by hand counts as free.
+function userByEmail(email) {
+  var row = email ? findRow('Emails', { email: String(email).trim().toLowerCase() }) : null;
+  return row ? findRow('Users', { user_id: row.user_id }) : null;
+}
+function addEmailRow(em, userId, by) {
+  deleteRows('Emails', { email: em }); // only a leftover of a deleted user can still be here
+  appendRow('Emails', { email: em, user_id: userId, by: by, added_at: nowTh() });
 }
 
 // what the page shows as ผู้บันทึก / อัปโหลดโดย:
@@ -342,7 +435,7 @@ function userView(user) {
 }
 
 function configView() {
-  return { max_mb: Number(cfg('max_mb') || 10), max_encl: Number(cfg('max_encl') || 5), year_be: Number(cfg('year_be')) };
+  return { max_mb: Number(cfg('max_mb') || 10), max_encl: Number(cfg('max_encl') || 5), year_be: currentYearBe() };
 }
 
 // ---------- permission helper ----------
@@ -364,13 +457,13 @@ function can(session, perm) {
 // ===================================================================
 API.api_listDocs = function (token, year) {
   var s = requireSession(token);
-  var years = distinctValues('Docs', 'year_be').map(Number);
-  var defYear = Number(cfg('year_be'));
+  var years = distinctValues('Docs', 'year_be').map(Number).filter(function (y) { return y > 2400; });
+  var defYear = currentYearBe(); // changes by itself on 1 January
   if (years.indexOf(defYear) < 0) years.push(defYear);
   years.sort(function (a, b) { return b - a; });
   var y = Number(year) || defYear;
   var docs = rowsWhere('Docs', { year_be: String(y) })
-    .sort(function (a, b) { return Number(b.seq) - Number(a.seq); })
+    .sort(function (a, b) { return seqOf(b) - seqOf(a); })
     .map(function (d) { return docView(d, s); });
   return { docs: docs, year: y, years: years };
 };
@@ -410,9 +503,9 @@ function requireEditable(session, d) {
 
 API.api_createDoc = function (token, data) {
   var s = requireSession(token);
-  var title = String((data && data.title) || '').trim();
-  var to = String((data && data.to) || '').trim();
-  var date = String((data && data.date) || todayIso());
+  var title = cleanText(data && data.title, 300);
+  var to = cleanText(data && data.to, 200);
+  var date = cleanDate((data && data.date) || todayIso());
   if (!title || !to) throw new Error('กรุณากรอกชื่อเรื่องและเรียน');
   var yearBe = String(gregorianToBe(date));
   var row = withNextSeq(yearBe, function (seq) {
@@ -427,9 +520,14 @@ API.api_updateDoc = function (token, key, patch) {
   var s = requireSession(token);
   var d = requireDoc(key); requireEditable(s, d);
   var up = { updated_at: nowTh() };
-  if (patch && patch.title != null) up.title = String(patch.title).trim();
-  if (patch && patch.to != null) up.to_name = String(patch.to).trim();
-  if (patch && patch.date != null) up.doc_date = String(patch.date);
+  if (patch && patch.title != null) up.title = cleanText(patch.title, 300);
+  if (patch && patch.to != null) up.to_name = cleanText(patch.to, 200);
+  if (up.title === '' || up.to_name === '') throw new Error('กรุณากรอกชื่อเรื่องและเรียน');
+  if (patch && patch.date != null) {
+    up.doc_date = cleanDate(patch.date);
+    // the number belongs to its year's register, so the date cannot move to another year
+    if (String(gregorianToBe(up.doc_date)) !== d.year_be) throw new Error('เปลี่ยนวันที่ข้ามปีไม่ได้ เพราะเลขที่นี้เป็นของปี พ.ศ. ' + d.year_be + ' กรุณาขอเลขใหม่');
+  }
   updateRow('Docs', { doc_key: key }, up);
   return docView(findRow('Docs', { doc_key: key }), s);
 };
@@ -441,14 +539,16 @@ API.api_voidDoc = function (token, key, reason) {
   if (d.status !== 'active') throw new Error('เอกสารนี้ถูกยกเลิกไปแล้ว');
   // release the number right away: the cancelled row keeps its history as "<number> (ยกเลิก)"
   // and the next new document can take the number
-  updateRow('Docs', { doc_key: key }, { status: 'void', void_reason: String(reason || ''), seq: '',
+  updateRow('Docs', { doc_key: key }, { status: 'void', void_reason: cleanText(reason, 300), seq: '',
     doc_no: String(d.doc_no).replace(/ \(ยกเลิก\)$/, '') + ' (ยกเลิก)', updated_at: nowTh() });
   return docView(findRow('Docs', { doc_key: key }), s);
 };
 
 // ---------- main files (word/pdf) ----------
+function requireUploads() { if (!UPLOADS_ENABLED) throw new Error('ระบบปิดการแนบไฟล์แล้ว'); }
 API.api_uploadFile = function (token, key, kind, filename, b64) {
   var s = requireSession(token);
+  requireUploads();
   var d = requireDoc(key); requireEditable(s, d);
   if (kind !== 'word' && kind !== 'pdf') throw new Error('ประเภทไฟล์ไม่ถูกต้อง');
   replaceCurrentFile(d, kind, null, filename, b64, s.label);
@@ -465,6 +565,7 @@ API.api_removeFile = function (token, key, kind) {
 // ---------- enclosures (สิ่งที่ส่งมาด้วย) ----------
 API.api_addEnclosure = function (token, key, label, filename, b64) {
   var s = requireSession(token);
+  requireUploads();
   var d = requireDoc(key); requireEditable(s, d);
   var maxEncl = Number(cfg('max_encl') || 5);
   var existing = rowsWhere('Enclosures', { doc_key: key, status: 'active' });
@@ -492,6 +593,7 @@ API.api_removeEnclosure = function (token, key, enclId) {
 };
 API.api_replaceEnclosureFile = function (token, key, enclId, filename, b64) {
   var s = requireSession(token);
+  requireUploads();
   var d = requireDoc(key); requireEditable(s, d);
   replaceCurrentFile(d, '', enclId, filename, b64, s.label);
   updateRow('Docs', { doc_key: key }, { updated_at: nowTh() });
@@ -575,14 +677,8 @@ API.api_listUsers = function (token) {
 API.api_listLineRequests = function (token) {
   var s = requireSession(token);
   requireManager(s);
-  return allRows('LineLinks').filter(function (l) {
-    var st = String(l.status || '').trim().toLowerCase();
-    if (st === 'pending') return true;
-    // set to active by hand without a user: still needs อนุมัติ here to create/link the user
-    return st === 'active' && !l.user_id && !findRow('Emails', { email: String(l.email || '').toLowerCase() });
-  }).map(function (l) {
-    var em = findRow('Emails', { email: String(l.email || '').toLowerCase() });
-    var u = em ? findRow('Users', { user_id: em.user_id }) : null;
+  return allRows('LineLinks').filter(linkNeedsApproval).map(function (l) {
+    var u = userByEmail(l.email);
     return { line_user_id: l.line_user_id, line_name: l.line_name, email: l.email, requested_at: l.requested_at,
       existing_user: u ? (String(u.display_name || '').trim() || u.name) : '' };
   });
@@ -592,19 +688,18 @@ API.api_approveLine = function (token, lineUserId, data) {
   requireManager(s);
   var link = findRow('LineLinks', { line_user_id: lineUserId });
   if (!link) throw new Error('ไม่พบคำขอนี้');
-  var email = String(link.email || '').toLowerCase();
-  var em = findRow('Emails', { email: email });
-  var userId;
-  if (em) {
-    userId = em.user_id; // this email already belongs to a user: just link LINE to them
+  if (!linkNeedsApproval(link)) throw new Error('คำขอนี้ถูกดำเนินการไปแล้ว กรุณารีเฟรชหน้า');
+  var email = link.email;
+  if (!validEmail(email)) throw new Error('อีเมลในคำขอไม่ถูกต้อง');
+  var owner = userByEmail(email), userId;
+  if (owner) {
+    guardAdminTarget(s, owner.user_id); // linking LINE to an admin account hands over admin access: admins only
+    if (!isUserUsable(owner)) throw new Error('อีเมลนี้เป็นของ ' + owner.name + ' ซึ่งปิดใช้งานหรือหมดอายุแล้ว กรุณาเปิดใช้งานผู้ใช้ก่อน');
+    userId = owner.user_id; // this email already belongs to a user: just link LINE to them
   } else {
-    var role = String((data && data.role) || 'teacher');
-    if (['teacher', 'adjunct', 'staff', 'head', 'admin'].indexOf(role) < 0) role = 'teacher';
-    if (role === 'admin') requireAdmin(s);
-    var name = String((data && data.name) || '').trim() || link.line_name || email;
-    userId = Utilities.getUuid(); // auto-generated user id
-    appendRow('Users', { user_id: userId, name: name, role: role, status: 'active', valid_until: '', perms: '', created_at: nowTh() });
-    appendRow('Emails', { email: email, user_id: userId, by: 'admin', added_at: nowTh() });
+    var name = cleanText(data && data.name, 100) || link.line_name || email;
+    userId = createUser(s, { name: name, role: (data && data.role) || 'teacher' });
+    addEmailRow(email, userId, 'admin');
   }
   updateRow('LineLinks', { line_user_id: lineUserId }, { user_id: userId, status: 'active', updated_at: nowTh() });
   notifyRequester(email, true);
@@ -613,25 +708,28 @@ API.api_approveLine = function (token, lineUserId, data) {
 API.api_rejectLine = function (token, lineUserId) {
   var s = requireSession(token);
   requireManager(s);
-  if (!findRow('LineLinks', { line_user_id: lineUserId })) throw new Error('ไม่พบคำขอนี้');
   var rj = findRow('LineLinks', { line_user_id: lineUserId });
+  if (!rj) throw new Error('ไม่พบคำขอนี้');
+  if (!linkNeedsApproval(rj)) throw new Error('คำขอนี้ถูกดำเนินการไปแล้ว กรุณารีเฟรชหน้า');
   updateRow('LineLinks', { line_user_id: lineUserId }, { status: 'rejected', updated_at: nowTh() });
-  notifyRequester(String((rj && rj.email) || '').toLowerCase(), false);
+  notifyRequester(rj.email, false);
   return { ok: true };
 };
 // ---- self-registration from the web login page (no LINE needed; LINE can be linked later) ----
 API.api_webRegister = function (email, name) {
   var em = String(email || '').trim().toLowerCase();
-  var nm = String(name || '').replace(/\s+/g, ' ').trim();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em) || em.length > 120) throw new Error('รูปแบบอีเมลไม่ถูกต้อง');
-  if (nm.length < 2 || nm.length > 100) throw new Error('กรุณากรอกชื่อ-นามสกุล');
-  if (findRow('Emails', { email: em })) throw new Error('อีเมลนี้ลงทะเบียนไว้แล้ว กลับไปกด "ส่งรหัส OTP" เพื่อเข้าสู่ระบบได้เลย');
+  var nm = cleanText(name, 100);
+  if (!validEmail(em)) throw new Error('รูปแบบอีเมลไม่ถูกต้อง');
+  if (nm.length < 2) throw new Error('กรุณากรอกชื่อ-นามสกุล');
+  var known = userByEmail(em);
+  if (known && !isUserUsable(known)) throw new Error('บัญชีนี้ไม่สามารถใช้งานได้ กรุณาติดต่อเจ้าหน้าที่ภาควิชา');
+  if (known) throw new Error('อีเมลนี้ลงทะเบียนไว้แล้ว กลับไปกด "ส่งรหัส OTP" เพื่อเข้าสู่ระบบได้เลย');
   var cur = findRow('Registrations', { email: em });
   if (cur && cur.status === 'pending') {
     updateRow('Registrations', { email: em }, { name: nm, updated_at: nowTh() });
     return { status: 'pending' };
   }
-  if (!cur && rowsWhere('Registrations', { status: 'pending' }).length >= MAX_PENDING_REGISTRATIONS) {
+  if (rowsWhere('Registrations', { status: 'pending' }).length >= MAX_PENDING_REGISTRATIONS) {
     throw new Error('ขณะนี้มีคำขอรออยู่จำนวนมาก กรุณาติดต่อเจ้าหน้าที่ภาควิชา');
   }
   if (cur) updateRow('Registrations', { email: em }, { name: nm, status: 'pending', updated_at: nowTh() });
@@ -653,61 +751,82 @@ API.api_approveRegistration = function (token, email, data) {
   var em = String(email || '').toLowerCase();
   var reg = findRow('Registrations', { email: em });
   if (!reg) throw new Error('ไม่พบคำขอนี้');
-  var userId = '';
-  var have = findRow('Emails', { email: em });
+  if (reg.status !== 'pending') throw new Error('คำขอนี้ถูกดำเนินการไปแล้ว กรุณารีเฟรชหน้า');
+  var userId, have = userByEmail(em);
   if (have) {
     userId = have.user_id; // someone added this email meanwhile: just close the request
   } else {
-    var role = String((data && data.role) || 'teacher');
-    if (['teacher', 'adjunct', 'staff', 'head', 'admin'].indexOf(role) < 0) role = 'teacher';
-    if (role === 'admin') requireAdmin(s);
-    var name = String((data && data.name) || '').replace(/\s+/g, ' ').trim() || reg.name;
-    userId = Utilities.getUuid(); // auto-generated user id
-    appendRow('Users', { user_id: userId, name: name, display_name: name, role: role, status: 'active', valid_until: '', perms: '', created_at: nowTh() });
-    appendRow('Emails', { email: em, user_id: userId, by: 'register', added_at: nowTh() });
+    var name = cleanText(data && data.name, 100) || reg.name;
+    userId = createUser(s, { name: name, display_name: name, role: (data && data.role) || 'teacher' });
+    addEmailRow(em, userId, 'register');
   }
   updateRow('Registrations', { email: em }, { status: 'approved', user_id: userId, updated_at: nowTh() });
-  try {
-    MailApp.sendEmail(em, 'อนุมัติแล้ว — เข้าใช้สารบรรณออนไลน์ได้เลย',
+  queueMail(em, 'อนุมัติแล้ว — เข้าใช้สารบรรณออนไลน์ได้เลย',
       'คำขอลงทะเบียนใช้งานสารบรรณออนไลน์ของคุณได้รับการอนุมัติแล้ว\n\nเข้าสู่ระบบด้วยอีเมลนี้ที่\n' + WEB_URL +
       '\nแล้วกด "ส่งรหัส OTP"\n\nหากต้องการเข้าผ่าน LINE ให้เปิดเมนูสารบรรณใน LINE แล้วลงทะเบียนด้วยอีเมลเดียวกัน');
-  } catch (e) { /* never undo the approval because mail failed */ }
   return { ok: true };
 };
 API.api_rejectRegistration = function (token, email) {
   var s = requireSession(token);
   requireManager(s);
   var em = String(email || '').toLowerCase();
-  if (!findRow('Registrations', { email: em })) throw new Error('ไม่พบคำขอนี้');
+  var reg = findRow('Registrations', { email: em });
+  if (!reg) throw new Error('ไม่พบคำขอนี้');
+  if (reg.status !== 'pending') throw new Error('คำขอนี้ถูกดำเนินการไปแล้ว กรุณารีเฟรชหน้า');
   updateRow('Registrations', { email: em }, { status: 'rejected', updated_at: nowTh() });
-  try { MailApp.sendEmail(em, 'คำขอลงทะเบียนไม่ได้รับอนุมัติ — สารบรรณออนไลน์', 'คำขอลงทะเบียนใช้งานสารบรรณออนไลน์ของคุณไม่ได้รับอนุมัติ\nกรุณาติดต่อเจ้าหน้าที่ภาควิชา'); } catch (e) { /* ignore */ }
+  queueMail(em, 'คำขอลงทะเบียนไม่ได้รับอนุมัติ — สารบรรณออนไลน์', 'คำขอลงทะเบียนใช้งานสารบรรณออนไลน์ของคุณไม่ได้รับอนุมัติ\nกรุณาติดต่อเจ้าหน้าที่ภาควิชา');
   return { ok: true };
 };
+var ROLES = ['teacher', 'adjunct', 'staff', 'head', 'admin'];
+var PERMS = ['edit_all', 'void', 'export'];
+function createUser(s, u) {
+  if (ROLES.indexOf(u.role) < 0) throw new Error('บทบาทไม่ถูกต้อง');
+  if (u.role === 'admin') requireAdmin(s); // only an admin can make someone an admin
+  var id = Utilities.getUuid(); // auto-generated user id
+  appendRow('Users', { user_id: id, name: u.name, display_name: u.display_name || '', role: u.role, status: u.status || 'active',
+    valid_until: u.valid_until || '', perms: u.perms || '', created_at: nowTh() });
+  return id;
+}
 API.api_saveUser = function (token, data) {
   var s = requireSession(token);
   requireManager(s);
-  var userId = (data && data.user_id) || '';
+  data = data || {};
+  var userId = data.user_id || '';
   guardAdminTarget(s, userId);
-  if (data && data.role === 'admin') requireAdmin(s); // only an admin can make someone an admin
-  var emails = ((data && data.emails) || []).map(function (e) { return String(e).trim().toLowerCase(); }).filter(Boolean);
-  for (var i = 0; i < emails.length; i++) {
-    var owner = findRow('Emails', { email: emails[i] });
-    if (owner && owner.user_id !== userId) throw new Error('อีเมล ' + emails[i] + ' ถูกใช้โดยผู้ใช้อื่นแล้ว');
-  }
-  var perms = ((data && data.perms) || []).join(',');
-  if (!userId) {
-    userId = Utilities.getUuid();
-    appendRow('Users', { user_id: userId, name: data.name, role: data.role || 'teacher', status: data.status || 'active',
-      valid_until: data.valid_until || '', perms: perms, created_at: nowTh() });
-  } else {
-    if (!findRow('Users', { user_id: userId })) throw new Error('ไม่พบผู้ใช้นี้');
-    updateRow('Users', { user_id: userId }, { name: data.name, role: data.role, status: data.status,
-      valid_until: data.valid_until || '', perms: perms });
-  }
-  deleteRows('Emails', { user_id: userId });
-  emails.forEach(function (e) {
-    appendRow('Emails', { email: e, user_id: userId, by: 'admin', added_at: nowTh() });
+  if (data.role === 'admin') requireAdmin(s);
+  var u = { name: cleanText(data.name, 120), role: data.role || 'teacher', status: data.status || 'active',
+    valid_until: data.valid_until ? cleanDate(data.valid_until) : '',
+    perms: (data.perms || []).filter(function (p) { return PERMS.indexOf(p) >= 0; }).join(',') };
+  if (!u.name) throw new Error('กรุณากรอกชื่อ-สกุล');
+  if (ROLES.indexOf(u.role) < 0 || ['active', 'inactive'].indexOf(u.status) < 0) throw new Error('บทบาทหรือสถานะไม่ถูกต้อง');
+  var emails = [];
+  (data.emails || []).forEach(function (e) {
+    var em = String(e).trim().toLowerCase();
+    if (!em || emails.indexOf(em) >= 0) return;
+    if (!validEmail(em)) throw new Error('รูปแบบอีเมลไม่ถูกต้อง: ' + em);
+    var owner = userByEmail(em);
+    if (owner && owner.user_id !== userId) throw new Error('อีเมล ' + em + ' ถูกใช้โดยผู้ใช้อื่นแล้ว');
+    emails.push(em);
   });
+  if (!userId) {
+    userId = createUser(s, u);
+  } else {
+    var old = findRow('Users', { user_id: userId });
+    if (!old) throw new Error('ไม่พบผู้ใช้นี้');
+    // never leave the system without an admin who can log in
+    if (old.role === 'admin' && !(u.role === 'admin' && isUserUsable(u) && emails.length)) {
+      var others = allRows('Users').some(function (x) {
+        return x.user_id !== userId && x.role === 'admin' && isUserUsable(x) && findRow('Emails', { user_id: x.user_id });
+      });
+      if (!others) throw new Error('ต้องมีผู้ดูแลระบบที่ใช้งานได้อย่างน้อย 1 คน กรุณาตั้งผู้ดูแลคนอื่นก่อน');
+    }
+    updateRow('Users', { user_id: userId }, u);
+  }
+  // add new ones first, then remove: the user is never without an email, so their devices stay signed in
+  var had = rowsWhere('Emails', { user_id: userId }).map(function (r) { return r.email; });
+  emails.forEach(function (e) { if (had.indexOf(e) < 0) addEmailRow(e, userId, 'admin'); });
+  deleteWhere('Emails', function (r) { return r.user_id === userId && emails.indexOf(r.email) < 0; });
+  if (userId === s.user.user_id) rebindSession(s);
   return { user_id: userId };
 };
 
@@ -734,8 +853,8 @@ API.api_revokeSessions = function (token, userId, sid) {
 API.api_exportCsv = function (token, year) {
   var s = requireSession(token);
   if (!can(s, 'export')) throw new Error('ไม่มีสิทธิ์ส่งออก CSV');
-  var y = String(Number(year) || cfg('year_be'));
-  var rows = rowsWhere('Docs', { year_be: y }).sort(function (a, b) { return Number(a.seq) - Number(b.seq); });
+  var y = String(Number(year) || currentYearBe());
+  var rows = rowsWhere('Docs', { year_be: y }).sort(function (a, b) { return seqOf(a) - seqOf(b); });
   var lines = ['เลขที่,ชื่อเรื่อง,เรียน,วันที่,ผู้บันทึก,สถานะ,เหตุผลยกเลิก'];
   rows.forEach(function (d) {
     lines.push([d.doc_no, d.title, d.to_name, dateOnly(d.doc_date), ownerNameOf(d), d.status === 'void' ? 'ยกเลิก' : 'ใช้งาน', d.void_reason || '']
@@ -743,7 +862,8 @@ API.api_exportCsv = function (token, year) {
   });
   return { text: lines.join('\r\n'), name: 'sarabun-' + y + '.csv' };
 };
-function csvCell(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
+// a leading ' stops Excel from running a title such as =... or +... as a formula
+function csvCell(v) { return '"' + String(v == null ? '' : v).replace(/^(?=[=+\-@\t\r])/, "'").replace(/"/g, '""') + '"'; }
 
 // ===================================================================
 // My account (self-service emails)
@@ -763,8 +883,7 @@ function accountView(userId) {
 }
 API.api_setDisplayName = function (token, name) {
   var s = requireSession(token);
-  var n = String(name || '').replace(/\s+/g, ' ').trim();
-  if (n.length > 100) throw new Error('ชื่อยาวเกินไป (ไม่เกิน 100 ตัวอักษร)');
+  var n = cleanText(name, 100);
   updateRow('Users', { user_id: s.user.user_id }, { display_name: n });
   return accountView(s.user.user_id);
 };
@@ -776,21 +895,22 @@ API.api_removeEmail = function (token, email) {
   var all = rowsWhere('Emails', { user_id: s.user.user_id });
   if (all.length <= 1) throw new Error('ต้องมีอีเมลสำหรับเข้าสู่ระบบอย่างน้อย 1 รายการ');
   deleteRows('Emails', { email: em, user_id: s.user.user_id });
+  rebindSession(s);
   return accountView(s.user.user_id);
 };
 API.api_addEmailRequest = function (token, email) {
   var s = requireSession(token);
   var em = String(email || '').trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) throw new Error('รูปแบบอีเมลไม่ถูกต้อง');
-  if (findRow('Emails', { email: em })) throw new Error('อีเมลนี้ถูกใช้แล้ว');
+  if (!validEmail(em)) throw new Error('รูปแบบอีเมลไม่ถูกต้อง');
+  if (userByEmail(em)) throw new Error('อีเมลนี้ถูกใช้แล้ว');
   var existing = rowsWhere('Emails', { user_id: s.user.user_id });
   if (existing.length >= MAX_EMAILS_PER_USER) throw new Error('เพิ่มอีเมลได้สูงสุด ' + MAX_EMAILS_PER_USER + ' รายการ');
-  var code = ('' + Math.floor(100000 + Math.random() * 900000));
-  deleteRows('Otp', { email: em, purpose: 'addemail' });
-  appendRow('Otp', { email: em, purpose: 'addemail', code_hash: sha256(code), target_user_id: s.user.user_id,
-    expires_at: nowIso(OTP_MINUTES * 60000), attempts: '0', created_at: nowTh() });
-  MailApp.sendEmail(em, 'รหัสยืนยันการเพิ่มอีเมล (สารบรรณออนไลน์)',
+  var prev = findRow('Otp', { email: em, purpose: 'addemail' });
+  if (prev && prev.target_user_id === s.user.user_id && otpJustSent(em, 'addemail')) return {};
+  var code = newOtpCode(em);
+  sendOtpMail(em, 'รหัสยืนยันการเพิ่มอีเมล (สารบรรณออนไลน์)',
     'รหัสของคุณคือ ' + code + ' (ใช้ได้ภายใน ' + OTP_MINUTES + ' นาที)');
+  saveOtp(em, 'addemail', code, s.user.user_id);
   return {};
 };
 API.api_addEmailVerify = function (token, email, code) {
@@ -804,8 +924,9 @@ API.api_addEmailVerify = function (token, email, code) {
     throw new Error('รหัสไม่ถูกต้อง');
   }
   deleteRows('Otp', { email: em, purpose: 'addemail' });
-  if (findRow('Emails', { email: em })) throw new Error('อีเมลนี้ถูกใช้แล้ว');
-  appendRow('Emails', { email: em, user_id: s.user.user_id, by: 'self', added_at: nowTh() });
+  if (userByEmail(em)) throw new Error('อีเมลนี้ถูกใช้แล้ว');
+  if (rowsWhere('Emails', { user_id: s.user.user_id }).length >= MAX_EMAILS_PER_USER) throw new Error('เพิ่มอีเมลได้สูงสุด ' + MAX_EMAILS_PER_USER + ' รายการ');
+  addEmailRow(em, s.user.user_id, 'self');
   return accountView(s.user.user_id);
 };
 
@@ -833,7 +954,10 @@ function ss() {
 function sheetFor(name) {
   if (SHEET_CACHE[name]) return SHEET_CACHE[name];
   var sh = ss().getSheetByName(name);
-  if (!sh) { sh = ss().insertSheet(name); sh.appendRow(SHEETS[name]); sh.setFrozenRows(1); }
+  if (!sh) {
+    try { sh = ss().insertSheet(name); sh.appendRow(SHEETS[name]); sh.setFrozenRows(1); }
+    catch (e) { sh = ss().getSheetByName(name); if (!sh) throw e; } // another request made it a moment ago
+  }
   return (SHEET_CACHE[name] = sh);
 }
 function headerOf(name) { return SHEETS[name]; }
@@ -856,12 +980,29 @@ function allRows(name) {
       // real Date cell. Re-render with both date and time so either a date-only field (first 10
       // chars) or a full timestamp (chars 11-16 = "HH:mm", used by the frontend's thTime()) still
       // comes back in the shape the frontend expects.
-      obj[header[c]] = v instanceof Date ? Utilities.formatDate(v, tz, "yyyy-MM-dd'T'HH:mm:ss") : String(v);
+      obj[header[c]] = fromCell(header[c], v instanceof Date ? Utilities.formatDate(v, tz, "yyyy-MM-dd'T'HH:mm:ss") : String(v));
     }
     obj.__row = r + 1;
     if (!blank) out.push(obj);
   }
   return (ROW_CACHE[name] = out);
+}
+// Text people type is written with a leading ' (Sheets' own "this is plain text" mark, not part of the
+// value). Without it Sheets RUNS anything starting with = as a formula — and the register forms are open
+// to anyone — and turns a title such as 1/2 into a date.
+var TEXT_FIELDS = { title: 1, to_name: 1, name: 1, display_name: 1, line_name: 1, owner_name: 1, void_reason: 1, device: 1,
+  label: 1, filename: 1, uploaded_by: 1, email: 1 };
+function toCell(field, v) {
+  if (v == null) return '';
+  if (typeof v !== 'string' || v === '') return v;
+  return TEXT_FIELDS[field] || /^[=+\-@']/.test(v) || /^\d{4}-\d{2}-\d{2}/.test(v) ? "'" + v : v;
+}
+// forgive small slips in cells typed by hand: spaces, capitals
+function fromCell(field, v) {
+  if (v.charAt(0) === "'") v = v.slice(1);
+  if (field === 'email' || field === 'status' || field === 'role') return v.trim().toLowerCase();
+  if (field === 'user_id' || field === 'line_user_id' || field === 'key') return v.trim();
+  return v;
 }
 function rowsWhere(name, match) {
   return allRows(name).filter(function (o) {
@@ -871,7 +1012,7 @@ function rowsWhere(name, match) {
 function findRow(name, match) { return rowsWhere(name, match)[0] || null; }
 function appendRow(name, obj) {
   var header = headerOf(name);
-  sheetFor(name).appendRow(header.map(function (h) { return obj[h] != null ? obj[h] : ''; }));
+  sheetFor(name).appendRow(header.map(function (h) { return toCell(h, obj[h]); }));
   delete ROW_CACHE[name]; // next read picks up the new row and its real row number
 }
 function updateRow(name, match, patch) {
@@ -881,7 +1022,7 @@ function updateRow(name, match, patch) {
     Object.keys(patch).forEach(function (k) {
       var col = header.indexOf(k);
       if (col < 0) return;
-      sh.getRange(row.__row, col + 1).setValue(patch[k]);
+      sh.getRange(row.__row, col + 1).setValue(toCell(k, patch[k]));
       row[k] = String(patch[k]); // keep the cached copy in step, no re-read needed
     });
   });
@@ -918,9 +1059,25 @@ function cfg(key) {
 function nowTh() { return Utilities.formatDate(new Date(), 'Asia/Bangkok', "yyyy-MM-dd'T'HH:mm:ss"); }
 function parseTh(v) { return new Date(String(v || '').slice(0, 19) + '+07:00').getTime(); }
 function nowIso(plusMs) { return new Date(Date.now() + (plusMs || 0)).toISOString(); }
-function isExpired(iso) { return !iso || new Date(iso).getTime() < Date.now(); }
+function isExpired(iso) { return !(new Date(iso || '').getTime() >= Date.now()); } // blank or unreadable counts as expired
 function dateOnly(v) { return String(v || '').slice(0, 10); }
 function todayIso() { return Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd'); }
+function currentYearBe() { return gregorianToBe(todayIso()); }
+function cleanText(v, max) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max); }
+// a real YYYY-MM-DD date; a Buddhist year typed into the date box (2569-12-16) is converted
+function cleanDate(v) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || '').trim());
+  var y = m ? Number(m[1]) : 0;
+  if (y >= 2400) y -= 543;
+  var d = m ? new Date(Date.UTC(y, Number(m[2]) - 1, Number(m[3]))) : null;
+  if (!d || y < 2000 || y > 2100 || d.getUTCMonth() !== Number(m[2]) - 1) throw new Error('วันที่ไม่ถูกต้อง');
+  return d.toISOString().slice(0, 10);
+}
+// running number of a document, read from doc_no when the seq cell is blank (cancelled, or cleared by hand)
+function seqOf(d) {
+  var m = /\/(\d+)(?: \(ยกเลิก\))?$/.exec(d.doc_no);
+  return Number(d.seq) || (m ? Number(m[1]) : 0);
+}
 function gregorianToBe(iso) {
   var y = Number(String(iso).slice(0, 4));
   return (y || new Date().getFullYear()) + 543;
@@ -941,32 +1098,22 @@ function randomHex(nChars) {
 //  - a number whose document was cancelled (void) is reused; the cancelled row keeps its
 //    history but is relabelled "<number> (ยกเลิก)" with no seq, so two rows never share a number
 function withNextSeq(yearBe, build) {
-  // The number is chosen AND the row is written while the lock is held. (Releasing the lock
-  // between the two let two people asking at the same moment both get the same number.)
-  var lock = LockService.getScriptLock();
-  lock.waitLock(30000);
-  try {
-    delete ROW_CACHE.Docs; // read Docs fresh inside the lock, never from cache
-    var rows = rowsWhere('Docs', { year_be: String(yearBe) });
-    var held = {}, voidBy = {};
-    rows.forEach(function (d) {
-      var n = Number(d.seq);
-      if (!n) return;
-      if (d.status === 'void') voidBy[n] = d; else held[n] = true;
-    });
-    var n = 1;
-    while (held[n]) n++;
-    if (voidBy[n]) {
-      updateRow('Docs', { doc_key: voidBy[n].doc_key },
-        { seq: '', doc_no: voidBy[n].doc_no + ' (ยกเลิก)', updated_at: nowTh() });
-    }
-    var row = build(n);
-    appendRow('Docs', row);
-    SpreadsheetApp.flush(); // make the new row visible to the next request before the lock is released
-    return row;
-  } finally {
-    lock.releaseLock();
+  // doPost holds the script lock for the whole call, so choosing the number and writing the row
+  // cannot overlap with another person's request.
+  var held = {}, voidBy = {};
+  rowsWhere('Docs', { year_be: String(yearBe) }).forEach(function (d) {
+    if (d.status === 'void') { if (Number(d.seq)) voidBy[Number(d.seq)] = d; }
+    else held[seqOf(d)] = true;
+  });
+  var n = 1;
+  while (held[n]) n++;
+  if (voidBy[n]) { // cancelled by an older version of this script, which left the number on the row
+    updateRow('Docs', { doc_key: voidBy[n].doc_key },
+      { seq: '', doc_no: voidBy[n].doc_no.replace(/ \(ยกเลิก\)$/, '') + ' (ยกเลิก)', updated_at: nowTh() });
   }
+  var row = build(n);
+  appendRow('Docs', row);
+  return row;
 }
 
 // ===================================================================

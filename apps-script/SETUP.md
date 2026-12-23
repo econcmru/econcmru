@@ -50,8 +50,7 @@ and replace `CHANGE-ME@g.cmru.ac.th` with a real email address you control
 (this is how you first log in — via "เข้าด้วยอีเมล + OTP" on `app.html`, not
 LINE, since LINE isn't linked yet).
 
-Check `Config` and adjust if needed: `year_be` (current Buddhist year),
-`max_mb`, `max_encl`, `email_domain` (used to validate the
+Check `Config` and adjust if needed: `max_mb`, `max_encl`, `email_domain` (used to validate the
 self-registration email in `index.html`, and stripped from login emails
 when showing who saved a document).
 
