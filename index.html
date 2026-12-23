@@ -39,7 +39,7 @@ input:focus{outline:2px solid var(--blue);border-color:var(--blue)}
 </div>
 <meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
 <script src="config.js"></script>
-<script>var APP_BUILD = '20261223b'; // bump on each release so LINE's in-app browser (which caches hard) loads the new app.html</script>
+<script>var APP_BUILD = '20261223c'; // bump on each release so LINE's in-app browser (which caches hard) loads the new app.html</script>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script>
 (function () {
@@ -113,16 +113,15 @@ function register(idToken) {
   view.appendChild(el('label', null, 'ชื่อใน LINE'));
   var n = el('input', { readonly: 'readonly' }); n.value = profile.name || ''; view.appendChild(n);
   view.appendChild(el('label', { 'for': 'em' }, 'อีเมล'));
-  // any email is accepted; a bare username gets the university domain added
-  var em = el('input', { id: 'em', type: 'text', inputmode: 'email', autocomplete: 'email', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', maxlength: '120', placeholder: 'kanta.th หรือ name@gmail.com' });
+  // any email is accepted, typed in full
+  var em = el('input', { id: 'em', type: 'text', inputmode: 'email', autocomplete: 'email', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', maxlength: '120', placeholder: 'name@gmail.com หรือ @g.cmru.ac.th' });
   view.appendChild(em);
-  view.appendChild(el('p', { 'class': 'muted' }, 'พิมพ์เฉพาะชื่อผู้ใช้ ระบบจะเติม @' + C.EMAIL_DOMAIN + ' ให้ หรือพิมพ์อีเมลเต็ม (เช่น Gmail) ก็ได้'));
   var err = el('div', { 'class': 'err' }); view.appendChild(err);
   var go = el('button', { 'class': 'btn', type: 'button' }, 'ส่งคำขอ'); view.appendChild(go);
   go.onclick = function () {
-    var raw = em.value.trim().toLowerCase();
+    var v = em.value.trim().toLowerCase();
     err.textContent = '';
-    var v = raw.indexOf('@') >= 0 ? raw : raw + '@' + C.EMAIL_DOMAIN;
+    if (v.indexOf('@') < 0) { err.textContent = 'กรุณาพิมพ์อีเมลเต็ม เช่น name@gmail.com หรือ @g.cmru.ac.th'; return; }
     if (!/^[a-z0-9][a-z0-9._%+-]*@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v)) { err.textContent = 'รูปแบบอีเมลไม่ถูกต้อง'; return; }
     go.disabled = true; go.textContent = 'กำลังส่ง…';
     post({ action: 'lineRegister', idToken: idToken, email: v }).then(function (r) {

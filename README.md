@@ -8,7 +8,7 @@
 
 ## ไฟล์
 - `index.html` — หน้า LIFF ทั้งหมด
-- `config.js` — ค่า `LIFF_ID`, `API_URL`, `EMAIL_DOMAIN` (ไม่ใช่ความลับ)
+- `config.js` — ค่า `LIFF_ID`, `API_URL` (ไม่ใช่ความลับ)
 
 ## ขั้นตอนติดตั้ง
 1. **GitHub Pages**: Settings → Pages → Deploy from a branch → `main` / root จะได้ `https://econcmru.github.io/econcmru/`

@@ -4,6 +4,6 @@ window.EDOC_CONFIG = {
   LIFF_ID: '2013226435-LtbWKnGe',
   // ลิงก์ Web app ของ Apps Script ที่ Deploy แล้ว (ลงท้าย /exec) ใช้ URL เต็ม ไม่ใช่ลิงก์ย่อ
   API_URL: 'https://script.google.com/macros/s/AKfycbw86IARabBJ567s2XI7UzwELVXvd5Ox6uAX4DRNjkPwuk4wRyf0NbiVrVGxSxDZvNaR/exec',
-  // โดเมนที่เติมให้อัตโนมัติเมื่อผู้ใช้พิมพ์เฉพาะชื่อผู้ใช้ (อีเมลโดเมนอื่นก็ลงทะเบียนได้)
+  // ไม่ได้ใช้แล้วในหน้าเวอร์ชันใหม่ เก็บไว้เพราะ LINE อาจยังเปิดหน้าเก่าที่ค้างในเครื่องซึ่งอ่านค่านี้
   EMAIL_DOMAIN: 'g.cmru.ac.th'
 };
