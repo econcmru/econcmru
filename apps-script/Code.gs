@@ -272,6 +272,17 @@ function requireSession(token) {
   if (!s || s.revoked === 'yes' || isExpired(s.expires_at)) throw new Error('AUTH_REQUIRED');
   var user = findRow('Users', { user_id: s.user_id });
   if (!user || !isUserUsable(user)) throw new Error('AUTH_REQUIRED');
+  // a remembered device only works while what it logged in with still exists:
+  //  - the login email must still be on this user (delete/move the email -> signed out)
+  //  - a LINE session needs an active LINE link for this user (delete/reject the link -> signed out)
+  if (s.email) {
+    var em = findRow('Emails', { email: String(s.email).toLowerCase() });
+    if (!em || em.user_id !== s.user_id) throw new Error('AUTH_REQUIRED');
+  }
+  if (/^LINE /.test(String(s.device || ''))) {
+    var live = rowsWhere('LineLinks', { user_id: s.user_id }).some(function (l) { return String(l.status || '').trim().toLowerCase() === 'active'; });
+    if (!live) throw new Error('AUTH_REQUIRED');
+  }
   // only write last_used if it's more than 10 minutes old — saves a sheet write on almost every call
   var last = parseTh(s.last_used);
   if (!last || Date.now() - last > 10 * 60000) updateRow('Sessions', { sid: s.sid }, { last_used: nowTh() });
