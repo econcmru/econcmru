@@ -50,9 +50,8 @@ and replace `CHANGE-ME@g.cmru.ac.th` with a real email address you control
 (this is how you first log in — via "เข้าด้วยอีเมล + OTP" on `app.html`, not
 LINE, since LINE isn't linked yet).
 
-Check `Config` and adjust if needed: `max_mb`, `max_encl`, `email_domain` (used to validate the
-self-registration email in `index.html`, and stripped from login emails
-when showing who saved a document).
+Check `Config` and adjust if needed: `max_mb`, `max_encl`, `email_domain` (stripped from
+login emails when showing who saved a document; registration accepts any email address).
 
 **Formal name.** Each user sets the name shown as ผู้บันทึก in **บัญชีของฉัน** (it is asked
 once after first login). It is stored in the `display_name` column of `Users` (added
@@ -88,7 +87,7 @@ install steps.
 Only an admin or a หัวหน้าภาควิชา (head) can open the ผู้ใช้ tab, change roles and approve LINE requests. A head cannot create, edit or demote an admin; only an admin can.
 
 When someone opens the LIFF page and isn't linked yet, they type their
-university email on the register form. Admins get an email, and the request
+email (any address) on the register form. Admins get an email, and the request
 appears in the app under **ผู้ใช้ → คำขอเชื่อม LINE**. Press **อนุมัติ**:
 
 - If the email is **new**, pick a name and a role from the dropdown. The user

@@ -181,10 +181,7 @@ function linkNeedsApproval(link) {
 
 function lineRegister(p, email) {
   var em = String(email || '').trim().toLowerCase();
-  var domain = cfg('email_domain');
-  if (!validEmail(em) || em.slice(em.lastIndexOf('@') + 1) !== domain) {
-    throw new Error('กรุณาใช้อีเมล @' + domain);
-  }
+  if (!validEmail(em)) throw new Error('รูปแบบอีเมลไม่ถูกต้อง'); // any address is accepted, not only the university's
   var existing = findRow('LineLinks', { line_user_id: p.sub });
   if (existing && existing.status === 'active' && linkedUser(existing)) return { status: 'active' };
   if (existing && existing.status === 'disabled') return { status: 'disabled' };
@@ -200,7 +197,7 @@ function lineRegister(p, email) {
   return { status: 'pending' };
 }
 
-// tell the person who asked (at the university email they typed) how their request ended
+// tell the person who asked (at the email they typed) how their request ended
 function notifyRequester(email, approved) {
   if (!email) return;
   var subject = approved ? 'อนุมัติแล้ว — เข้าใช้สารบรรณออนไลน์ผ่าน LINE ได้เลย' : 'คำขอเชื่อม LINE ไม่ได้รับอนุมัติ — สารบรรณออนไลน์';

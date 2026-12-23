@@ -39,7 +39,7 @@ input:focus{outline:2px solid var(--blue);border-color:var(--blue)}
 </div>
 <meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
 <script src="config.js"></script>
-<script>var APP_BUILD = '20261223a'; // bump on each release so LINE's in-app browser (which caches hard) loads the new app.html</script>
+<script>var APP_BUILD = '20261223b'; // bump on each release so LINE's in-app browser (which caches hard) loads the new app.html</script>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script>
 (function () {
@@ -109,29 +109,21 @@ function enter(idToken, again) {
 function register(idToken) {
   view.innerHTML = '';
   view.appendChild(el('h1', null, 'ลงทะเบียนใช้งานครั้งแรก'));
-  view.appendChild(el('p', { 'class': 'muted' }, 'เชื่อมบัญชี LINE กับอีเมลมหาวิทยาลัย แล้วรอผู้ดูแลอนุมัติ'));
+  view.appendChild(el('p', { 'class': 'muted' }, 'เชื่อมบัญชี LINE กับอีเมลของคุณ แล้วรอผู้ดูแลอนุมัติ'));
   view.appendChild(el('label', null, 'ชื่อใน LINE'));
   var n = el('input', { readonly: 'readonly' }); n.value = profile.name || ''; view.appendChild(n);
-  view.appendChild(el('label', { 'for': 'em' }, 'อีเมลมหาวิทยาลัย (@' + C.EMAIL_DOMAIN + ')'));
-  // the user types only the part before @; the university domain is added automatically
-  var em = el('input', { id: 'em', type: 'text', inputmode: 'email', autocomplete: 'username', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', maxlength: '60', placeholder: 'ชื่อผู้ใช้ เช่น kanta.th' });
-  em.style.flex = '1'; em.style.minWidth = '0';
-  var suf = el('span', null, '@' + C.EMAIL_DOMAIN);
-  suf.style.cssText = 'white-space:nowrap;font-weight:600;color:#475569;padding:0 2px';
-  var grp = el('div', null); grp.style.cssText = 'display:flex;align-items:center;gap:8px';
-  grp.appendChild(em); grp.appendChild(suf);
-  view.appendChild(grp);
+  view.appendChild(el('label', { 'for': 'em' }, 'อีเมล'));
+  // any email is accepted; a bare username gets the university domain added
+  var em = el('input', { id: 'em', type: 'text', inputmode: 'email', autocomplete: 'email', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', maxlength: '120', placeholder: 'kanta.th หรือ name@gmail.com' });
+  view.appendChild(em);
+  view.appendChild(el('p', { 'class': 'muted' }, 'พิมพ์เฉพาะชื่อผู้ใช้ ระบบจะเติม @' + C.EMAIL_DOMAIN + ' ให้ หรือพิมพ์อีเมลเต็ม (เช่น Gmail) ก็ได้'));
   var err = el('div', { 'class': 'err' }); view.appendChild(err);
   var go = el('button', { 'class': 'btn', type: 'button' }, 'ส่งคำขอ'); view.appendChild(go);
   go.onclick = function () {
-    var raw = em.value.trim().toLowerCase(), local = raw;
+    var raw = em.value.trim().toLowerCase();
     err.textContent = '';
-    if (raw.indexOf('@') >= 0) { // someone typed the full address: accept it only if it is the university domain
-      if (raw.slice(raw.lastIndexOf('@') + 1) !== C.EMAIL_DOMAIN) { err.textContent = 'กรุณาใช้อีเมล @' + C.EMAIL_DOMAIN; return; }
-      local = raw.slice(0, raw.lastIndexOf('@'));
-    }
-    if (!/^[a-z0-9._+-]+$/.test(local)) { err.textContent = 'กรอกเฉพาะชื่อผู้ใช้ก่อน @ (ตัวอักษรอังกฤษ ตัวเลข . _ -)'; return; }
-    var v = local + '@' + C.EMAIL_DOMAIN;
+    var v = raw.indexOf('@') >= 0 ? raw : raw + '@' + C.EMAIL_DOMAIN;
+    if (!/^[a-z0-9][a-z0-9._%+-]*@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v)) { err.textContent = 'รูปแบบอีเมลไม่ถูกต้อง'; return; }
     go.disabled = true; go.textContent = 'กำลังส่ง…';
     post({ action: 'lineRegister', idToken: idToken, email: v }).then(function (r) {
       if (r.status === 'pending') show('⏳', 'ส่งคำขอแล้ว', ['รอผู้ดูแลอนุมัติ (ใช้เวลาไม่นาน)', 'เมื่ออนุมัติแล้วจะมีอีเมลแจ้งไปที่อีเมลของคุณ จากนั้นเปิดเมนูสารบรรณใหม่อีกครั้ง']);
